@@ -15,8 +15,20 @@ export function makeTools(env){
  let view,hover=0,blockHandleVisible=false,collapsed=new Set(),query='',caseSensitive=false,searchIndex=-1,slashIndex=0,lastSlash='',uiTimer,lastUI='',layoutToken=0;
  let cachedDoc,cachedText='',cachedStats={},cachedOutline=[],cachedMatchesDoc,cachedMatchesQuery,cachedMatchesCase,cachedMatches=[];
  let suppressedSlash=null,blockSelection=false,newParagraphPos=null,dragPreview=null,dragGhost=null,dragSource=null,contextRequest=null;let pending=0,request=0,clipboardBlock=null;const imports=new Map(),bookmarks=new Map();
+ // Presentation is a read-only viewer over the live document. It keeps its own
+ // scroll target so smooth scrolling never races the keyboard.
+ let presenting=false,presentSections=[],presentIndex=0,presentTarget=0,presentSaved=null;
+ let presentSettleTimer=0,presentCursorTimer=0,presentResizeTimer=0,presentScrollFrame=0;
+ // DingTalk-style laser pointer: a glowing dot with a short fading tail in
+ // viewport coordinates, plus the two presentation flow modes.
+ let presentLaser=true,presentMode='page',presentWheelAt=0,presentActivityTick=0;
+ let presentLaserDot=null,presentTrail=null,presentTrailCtx=null,presentTrailFrame=0;
+ let presentPointer=null,presentLastPush=0,presentPulse=null,presentTrailPoints=[];
+ // Raw pointer updates cut the laser's perceived lag; plain mousemove is the
+ // fallback for older engines.
+ const presentMoveEvent='onpointerrawupdate' in window?'pointerrawupdate':'mousemove';
  const key=new PluginKey('nextnotesTools');
- const editable=()=>env.canEdit()&&!env.busy();
+ const editable=()=>env.canEdit()&&!env.busy()&&!presenting;
  const notify=text=>env.bridge()?.notice(text);
  function topBlock(pos){
   if(!view)return null;const doc=view.state.doc;pos=Math.max(0,Math.min(doc.content.size,pos));
@@ -33,6 +45,354 @@ export function makeTools(env){
   if(!$from.parent.content.size)newParagraphPos=pos;
  }
  function rootBlocks(){const out=[];view.state.doc.forEach((node,pos)=>out.push({node,pos}));return out;}
+ function presentPadding(){return Math.min(140,Math.max(24,window.innerHeight*0.12));}
+ function presentTop(pos){
+  if(!pos)return 0;
+  const dom=view.nodeDOM(pos);
+  if(!dom||typeof dom.getBoundingClientRect!=='function')return null;
+  return Math.max(0,dom.getBoundingClientRect().top+window.scrollY);
+ }
+ function presentBuild(split){
+  const sections=[];
+  view.state.doc.forEach((node,pos)=>{
+   if(node.type.name==='heading'&&node.attrs.level<=split)sections.push({pos,title:node.textContent||'无标题',level:node.attrs.level});
+  });
+  // Text before the first heading is its own opening section.
+  if(!sections.length||sections[0].pos>0){
+   const lead=view.state.doc.textBetween(0,sections.length?sections[0].pos:view.state.doc.content.size,' ').trim();
+   if(lead||!sections.length)sections.unshift({pos:0,title:'',level:0});
+  }
+  return sections;
+ }
+ function presentIndexAt(target){
+  if(presentSections.length&&target>=Math.max(0,document.documentElement.scrollHeight-window.innerHeight)-2)return presentSections.length-1;
+  const pad=presentPadding();let index=0;
+  presentSections.forEach((section,at)=>{const top=presentTop(section.pos);if(top!==null&&top-pad<=target+8)index=at;});
+  return index;
+ }
+ function presentIndexForPos(pos){
+  let index=0;
+  presentSections.forEach((section,at)=>{if(section.pos<=pos)index=at;});
+  return index;
+ }
+ function presentScrollTo(top){
+  if(!presenting)return;
+  const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+  presentTarget=Math.max(0,Math.min(top,max));
+  window.scrollTo({top:presentTarget,behavior:'smooth'});
+  presentIndex=presentIndexAt(presentTarget);
+  clearTimeout(presentSettleTimer);
+  presentSettleTimer=setTimeout(()=>{
+   presentSettleTimer=0;
+   if(!presenting)return;
+   presentIndex=presentIndexAt(window.scrollY);presentTarget=window.scrollY;schedule();
+  },420);
+  schedule();
+ }
+ function presentGo(index){
+  if(index<0||index>=presentSections.length)return false;
+  const top=presentTop(presentSections[index].pos);
+  presentIndex=index;
+  presentScrollTo(index===0?0:Math.max(0,(top??0)-presentPadding()));
+  return true;
+ }
+ function presentNext(){
+  if(!presenting)return false;
+  const vh=window.innerHeight,docHeight=document.documentElement.scrollHeight;
+  const max=Math.max(0,docHeight-vh);
+  if(presentTarget>=max-6)return false;
+  // 分页：每个标题节点就是一页，直接落到下一节。
+  if(presentMode==='page'){
+   if(presentIndex<presentSections.length-1)return presentGo(presentIndex+1);
+   presentScrollTo(max);
+   return true;
+  }
+  // 连续：按屏平滑滚动，不吸附标题。
+  presentScrollTo(Math.min(presentTarget+vh*0.86,max));
+  return true;
+ }
+ function presentPrev(){
+  if(!presenting)return false;
+  if(presentTarget<=6)return false;
+  if(presentMode==='page'){
+   const index=presentIndexAt(presentTarget);
+   if(index>0)return presentGo(index-1);
+   presentScrollTo(0);
+   return true;
+  }
+  presentScrollTo(Math.max(0,presentTarget-window.innerHeight*0.86));
+  return true;
+ }
+ function presentApply(){
+  document.body.classList.toggle('presenting',presenting);
+  document.body.classList.toggle('present-laser',presenting&&presentLaser);
+ }
+ // The tail is a fine, continuous light streak rather than a chain of stamps:
+ // one polyline stroked three times (halo, beam, hot core) with a gradient
+ // that fades toward the oldest point. That keeps the line seam-free and costs
+ // three strokes per frame instead of hundreds of scaled sprite draws — the
+ // sprite stamping was what made the tail look grainy and stutter. The canvas
+ // travels with the pointer at device resolution.
+ const TRAIL_SIZE=440,TRAIL_MS=500,TRAIL_REACH=180;
+ function presentSizeLaser(){
+  if(!presentTrail)return;
+  const ratio=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+  presentTrail.style.width=TRAIL_SIZE+'px';presentTrail.style.height=TRAIL_SIZE+'px';
+  presentTrail.width=Math.round(TRAIL_SIZE*ratio);presentTrail.height=Math.round(TRAIL_SIZE*ratio);
+  presentTrailCtx.setTransform(ratio,0,0,ratio,0,0);
+  presentClearTrail();
+ }
+ function presentEnsureLaser(){
+  if(presentLaserDot)return;
+  const trail=document.createElement('canvas');
+  trail.className='present-trail';trail.setAttribute('aria-hidden','true');
+  const dot=document.createElement('div');
+  dot.className='present-laser-dot';dot.setAttribute('aria-hidden','true');
+  const core=document.createElement('div');
+  core.className='present-laser-core';
+  dot.appendChild(core);
+  document.body.append(trail,dot);
+  presentTrail=trail;presentTrailCtx=trail.getContext('2d');presentLaserDot=dot;
+  presentSizeLaser();
+ }
+ function presentRemoveLaser(){
+  presentClearTrail();
+  if(presentTrail)presentTrail.remove();
+  if(presentLaserDot)presentLaserDot.remove();
+  presentTrail=presentTrailCtx=presentLaserDot=null;
+ }
+ function presentClearTrail(){
+  presentTrailPoints=[];presentPointer=null;presentLastPush=0;presentPulse=null;
+  if(presentTrailFrame){cancelAnimationFrame(presentTrailFrame);presentTrailFrame=0;}
+  if(presentTrailCtx&&presentTrail)presentTrailCtx.clearRect(0,0,TRAIL_SIZE,TRAIL_SIZE);
+ }
+ function presentLaserFade(fromX,fromY,toX,toY,peak,color='255,59,48'){
+  const fade=presentTrailCtx.createLinearGradient(fromX,fromY,toX,toY);
+  fade.addColorStop(0,'rgba('+color+',0)');
+  fade.addColorStop(.28,'rgba('+color+','+(peak*.4)+')');
+  fade.addColorStop(1,'rgba('+color+','+peak+')');
+  return fade;
+ }
+ function presentPaintTrail(){
+  presentTrailFrame=0;
+  if(!presenting||!presentLaser||!presentTrailCtx||!presentPointer)return;
+  const now=performance.now(),ctx=presentTrailCtx,pointer=presentPointer;
+  presentTrailPoints=presentTrailPoints.filter(point=>now-point.t<TRAIL_MS);
+
+  const points=presentTrailPoints;
+  const originX=pointer.x-TRAIL_SIZE/2,originY=pointer.y-TRAIL_SIZE/2;
+  presentTrail.style.transform='translate3d('+originX+'px,'+originY+'px,0)';
+  ctx.clearRect(0,0,TRAIL_SIZE,TRAIL_SIZE);
+  let stale=0;
+  if(points.length>1){
+   const head=points[points.length-1];
+   let first=0;
+   while(first<points.length-2&&Math.hypot(points[first+1].x-pointer.x,points[first+1].y-pointer.y)>TRAIL_REACH)first++;
+   const tail=points[first];
+   // Once the pointer stops, let the whole streak melt away instead of just
+   // retracting point by point.
+   stale=Math.max(0,Math.min(1,(TRAIL_MS-(now-head.t))/420));
+   ctx.lineCap='round';ctx.lineJoin='round';
+   ctx.beginPath();
+   ctx.moveTo(tail.x-originX,tail.y-originY);
+   for(let at=first+1;at<points.length;at++)ctx.lineTo(points[at].x-originX,points[at].y-originY);
+   // Halo, beam, then a crisp hot core; each uses a gradient along the tail so
+   // the streak fades out toward the oldest point instead of being cut off.
+   ctx.globalAlpha=stale;
+   ctx.strokeStyle=presentLaserFade(tail.x-originX,tail.y-originY,head.x-originX,head.y-originY,.18);ctx.lineWidth=18;ctx.stroke();
+   ctx.strokeStyle=presentLaserFade(tail.x-originX,tail.y-originY,head.x-originX,head.y-originY,.65);ctx.lineWidth=6.5;ctx.stroke();
+   ctx.strokeStyle=presentLaserFade(tail.x-originX,tail.y-originY,head.x-originX,head.y-originY,1,'255,96,80');ctx.lineWidth=2;ctx.stroke();
+   ctx.globalAlpha=1;
+  }
+  // A quick ripple on click confirms that the press landed before the page turns.
+  if(presentPulse){
+   const progress=(now-presentPulse.t)/340;
+   if(progress<1){
+    ctx.beginPath();
+    ctx.arc(presentPulse.x-originX,presentPulse.y-originY,6+26*progress,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,96,84,'+(.55*(1-progress)).toFixed(3)+')';
+    ctx.lineWidth=2.6*(1-progress)+.6;
+    ctx.stroke();
+   }else presentPulse=null;
+  }
+  if((points.length&&stale>0)||presentPulse)presentTrailFrame=requestAnimationFrame(presentPaintTrail);
+ }
+ function presentMoveLaser(event){
+  if(!presentLaser||!presentLaserDot)return;
+  const now=performance.now(),x=event.clientX,y=event.clientY;
+  presentPointer={x,y};
+  presentLaserDot.style.opacity=1;
+  presentLaserDot.style.transform='translate3d('+x+'px,'+y+'px,0)';
+  // Sample the real pointer at ~120 Hz with a small distance threshold, so the
+  // path is independent of frame pacing and never lags behind the dot.
+  const last=presentTrailPoints[presentTrailPoints.length-1];
+  if(!last||now-presentLastPush>=6||Math.hypot(x-last.x,y-last.y)>3){
+   presentTrailPoints.push({x,y,t:now});
+   presentLastPush=now;
+   if(presentTrailPoints.length>160)presentTrailPoints.splice(0,presentTrailPoints.length-160);
+  }
+  if(!presentTrailFrame)presentTrailFrame=requestAnimationFrame(presentPaintTrail);
+ }
+ function presentLaserPulse(event){
+  if(!presenting||!presentLaser||!presentLaserDot||event.button!==0)return;
+  presentPointer={x:event.clientX,y:event.clientY};
+  presentPulse={x:event.clientX,y:event.clientY,t:performance.now()};
+  if(!presentTrailFrame)presentTrailFrame=requestAnimationFrame(presentPaintTrail);
+ }
+ function presentSetLaser(enabled){
+  presentLaser=!!enabled;
+  document.body.classList.toggle('present-laser',presenting&&presentLaser);
+  if(!presentLaser){presentClearTrail();if(presentLaserDot)presentLaserDot.style.opacity=0;}
+  schedule();
+  return true;
+ }
+ function presentSetMode(mode){
+  presentMode=mode==='continuous'?'continuous':'page';
+  if(presenting)presentGo(presentIndex);
+  schedule();
+  return true;
+ }
+ // In paged mode the wheel turns pages instead of free-scrolling; in
+ // continuous mode it keeps the native smooth scroll.
+ function presentWheel(event){
+  if(!presenting||presentMode!=='page')return;
+  const delta=Math.abs(event.deltaY)>=Math.abs(event.deltaX)?event.deltaY:event.deltaX;
+  if(!delta)return;
+  event.preventDefault();
+  const now=Date.now();
+  if(now-presentWheelAt<520)return;
+  presentWheelAt=now;
+  if(delta>0)presentNext();else presentPrev();
+ }
+ function presentClick(event){
+  if(!presenting)return;
+  if(event.button!==0||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(event.target.closest?.('button,input,textarea,select,.link-hint'))return;
+  event.preventDefault();event.stopPropagation();
+  if(event.clientX<=window.innerWidth*.22)presentPrev();else presentNext();
+ }
+ function presentOnMousemove(event){
+  if(!presenting)return;
+  const x=event&&typeof event.clientX==='number'?event.clientX:-1;
+  if(x>=0){
+   // Follow raw pointer updates instantly; the slower bookkeeping below is
+   // throttled so 500–1000 Hz devices don't thrash classList and timers.
+   presentMoveLaser(event);
+   const now=performance.now();
+   if(now-presentActivityTick<40)return;
+   presentActivityTick=now;
+  }
+  document.body.classList.toggle('present-edge-prev',x>=0&&x<window.innerWidth*.1);
+  document.body.classList.toggle('present-edge-next',x>=0&&x>window.innerWidth*.9);
+  document.body.classList.remove('present-idle');
+  clearTimeout(presentCursorTimer);
+  presentCursorTimer=setTimeout(()=>{if(presenting)document.body.classList.add('present-idle');},1800);
+ }
+ function presentOnMouseleave(){if(presentLaserDot)presentLaserDot.style.opacity=0;}
+ function presentOnScroll(){
+  if(!presenting||presentSettleTimer||presentScrollFrame)return;
+  presentScrollFrame=requestAnimationFrame(()=>{
+   presentScrollFrame=0;
+   if(!presenting||presentSettleTimer)return;
+   presentIndex=presentIndexAt(window.scrollY);presentTarget=window.scrollY;schedule();
+  });
+ }
+ function presentOnResize(){
+  if(!presenting||!presentSections.length)return;
+  clearTimeout(presentResizeTimer);
+  presentResizeTimer=setTimeout(()=>{
+   if(!presenting||!presentSections.length)return;
+   const top=presentTop(presentSections[presentIndex].pos);
+   const target=presentIndex===0?0:Math.max(0,(top??0)-presentPadding());
+   const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+   presentTarget=Math.min(target,max);
+   window.scrollTo({top:presentTarget,behavior:'auto'});
+   presentIndex=presentIndexAt(presentTarget);presentSizeLaser();schedule();
+  },120);
+ }
+ function presentKey(event){
+  if(!presenting||event.isComposing)return false;
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();env.bridge()?.exitPresentation?.();return true;}
+  if(event.altKey||event.ctrlKey||event.metaKey)return false;
+  let handled=true;
+  if(event.key==='ArrowRight'||event.key==='ArrowDown'||event.key==='PageDown')presentNext();
+  else if(event.key===' ')(event.shiftKey?presentPrev:presentNext)();
+  else if(event.key==='ArrowLeft'||event.key==='ArrowUp'||event.key==='PageUp')presentPrev();
+  else if(event.key==='Home')presentGo(0);
+  else if(event.key==='End')presentGo(presentSections.length-1);
+  else if(event.key==='l'||event.key==='L')presentSetLaser(!presentLaser);
+  else if(event.key==='m'||event.key==='M')presentSetMode(presentMode==='page'?'continuous':'page');
+  else handled=false;
+  if(handled){event.preventDefault();event.stopPropagation();}
+  return handled;
+ }
+ function presentCleanup(){
+  presenting=false;presentSections=[];presentIndex=0;presentTarget=0;
+  document.removeEventListener('keydown',presentKey,true);
+  document.removeEventListener('click',presentClick,true);
+  document.removeEventListener('mousemove',presentOnMousemove,true);
+  document.removeEventListener('pointerrawupdate',presentOnMousemove,true);
+  document.removeEventListener('pointerdown',presentLaserPulse,true);
+  document.removeEventListener('mouseleave',presentOnMouseleave,true);
+  window.removeEventListener('scroll',presentOnScroll);
+  window.removeEventListener('resize',presentOnResize);
+  window.removeEventListener('wheel',presentWheel);
+  clearTimeout(presentCursorTimer);clearTimeout(presentSettleTimer);clearTimeout(presentResizeTimer);
+  presentCursorTimer=presentSettleTimer=presentResizeTimer=0;
+  if(presentScrollFrame)cancelAnimationFrame(presentScrollFrame);
+  presentScrollFrame=0;
+  presentRemoveLaser();
+  if(document.body)document.body.classList.remove('presenting','present-laser','present-idle','present-edge-prev','present-edge-next');
+  document.documentElement.classList.remove('presenting');
+ }
+ function presentStart(args={}){
+  if(presenting||!view||env.busy()||env.sourceMode?.())return false;
+  presenting=true;
+  presentLaser=args.laser!==false;
+  presentMode=args.mode==='continuous'?'continuous':'page';
+  presentSaved={scrollY:window.scrollY,selection:view.state.selection.toJSON(),collapsed:new Set(collapsed)};
+  collapsed.clear();refresh();
+  env.setPresenting?.(true);
+  document.documentElement.classList.add('presenting');
+  presentApply();
+  presentEnsureLaser();
+  presentWheelAt=0;presentActivityTick=0;
+  presentSections=presentBuild(Math.max(1,Math.min(6,Number(args.split)||2)));
+  presentIndex=0;presentTarget=window.scrollY;
+  document.addEventListener('keydown',presentKey,true);
+  document.addEventListener('click',presentClick,true);
+  document.addEventListener('mousemove',presentOnMousemove,true);
+  if(presentMoveEvent!=='mousemove')document.addEventListener(presentMoveEvent,presentOnMousemove,true);
+  document.addEventListener('pointerdown',presentLaserPulse,true);
+  document.addEventListener('mouseleave',presentOnMouseleave,true);
+  window.addEventListener('scroll',presentOnScroll,{passive:true});
+  window.addEventListener('resize',presentOnResize);
+  window.addEventListener('wheel',presentWheel,{passive:false});
+  presentOnMousemove();
+  presentGo(args.fromCursor?presentIndexForPos(view.state.selection.from):0);
+  schedule();
+  return true;
+ }
+ function presentExit(){
+  if(!presenting)return false;
+  const saved=presentSaved;presentSaved=null;
+  presentCleanup();
+  if(view){
+   env.setPresenting?.(false);
+   if(saved)try{view.dispatch(view.state.tr.setSelection(TextSelection.fromJSON(view.state.doc,saved.selection)).setMeta('addToHistory',false));}catch{}
+  }
+  if(saved){window.scrollTo(0,saved.scrollY);collapsed=new Set(saved.collapsed);}
+  refresh();schedule();
+  return true;
+ }
+ // F5 may be claimed by the web view before QML shortcuts see it, so ask the
+ // shell through the bridge instead of relying on the window shortcut alone.
+ function presentShortcut(event){
+  if(presenting||event.key!=='F5'||event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
+  event.preventDefault();event.stopPropagation();
+  env.bridge()?.requestPresentation?.({fromCursor:!!event.shiftKey});
+ }
+ document.addEventListener('keydown',presentShortcut,true);
  function matches(doc=view.state.doc){
   if(!query)return [];
   if(doc===cachedMatchesDoc&&query===cachedMatchesQuery&&caseSensitive===cachedMatchesCase)return cachedMatches;
@@ -130,6 +490,7 @@ export function makeTools(env){
   const node=view.state.selection.node;
   if(node?.type.name==='image')state.image={pos:view.state.selection.from,...node.attrs};
   if(node&&['math_inline','math_block'].includes(node.type.name))state.math={pos:view.state.selection.from,source:node.textContent,display:node.type.name==='math_block'};
+  if(presenting)state.present={active:true,index:presentIndex+1,total:presentSections.length,title:presentSections[presentIndex]?.title||'',progress:presentSections.length?Math.min(1,(presentIndex+1)/presentSections.length):0,mode:presentMode,laser:presentLaser};
   const encoded=JSON.stringify(state);if(encoded!==lastUI){lastUI=encoded;env.bridge().ui(encoded);}
  }
  function schedule(){if(!uiTimer)uiTimer=setTimeout(ui,35);}
@@ -248,6 +609,15 @@ export function makeTools(env){
   if(name==='jump'){jump(args.pos||0);return true;}
   if(name==='toggleFold'){const b=targetBlock(args);if(b?.node.type.name!=='heading')return false;if(collapsed.has(b.pos))collapsed.delete(b.pos);else collapsed.add(b.pos);refresh();return true;}
   if(name==='unfoldAll'){collapsed.clear();refresh();return true;}
+  if(name==='foldAll'){collapsed=new Set(cachedOutline.map(b=>b.pos));refresh();return true;}
+  if(name==='presentStart')return presentStart(args);
+  if(name==='presentExit')return presentExit();
+  if(name==='presentNext')return presentNext();
+  if(name==='presentPrev')return presentPrev();
+  if(name==='presentGo')return presentGo(Number(args.index)||0);
+  if(name==='presentEnd')return presentGo(presentSections.length-1);
+  if(name==='presentLaser')return presentSetLaser(args.enabled!==false);
+  if(name==='presentMode')return presentSetMode(args.mode);
   if(name==='copyCode'){const b=targetBlock(args);if(b?.node.type.name!=='code_block')return false;env.bridge()?.copyText(b.node.textContent);notify('代码已复制');return true;}
   if(name==='replace'||name==='replaceAll'){
    if(!editable())return false;const all=matches();if(!all.length)return false;
@@ -302,6 +672,7 @@ export function makeTools(env){
     const result=await makeImport(file.name,'',data);if(!result.ok)continue;
     nodes.push(result.image?schema.nodes.image.create({src:result.url,alt:file.name}):schema.text(file.name,[schema.marks.link.create({href:result.url})]));
    }
+   if(files.length&&!nodes.length)notify('附件导入未完成，请检查文件是否可读');
    while(env.busy())await new Promise(resolve=>setTimeout(resolve,30));
    return nodes;
   }catch{notify('附件读取失败，请重新选择文件');return nodes;}
@@ -309,6 +680,20 @@ export function makeTools(env){
  }
  function chooseAttachment(){
   const id='upload-'+env.epoch()+'-'+(++request);bookmarks.set(id,{epoch:env.epoch(),bookmark:view.state.selection.getBookmark()});pending++;env.report();schedule();env.bridge().chooseFile(id,env.epoch());
+ }
+ // Import file:// drops that arrive without File objects by letting the native
+ // side read the path (host or document-portal path) and register the asset.
+ async function importUrls(uris,pos){
+  const nodes=[];
+  for(const uri of uris){
+   let name='附件';try{name=decodeURIComponent(new URL(uri).pathname.split('/').pop()||name);}catch{}
+   const result=await makeImport(name,uri,'');if(!result.ok)continue;
+   const schema=view.state.schema;
+   nodes.push(result.image?schema.nodes.image.create({src:result.url,alt:name}):schema.text(name,[schema.marks.link.create({href:result.url})]));
+  }
+  while(env.busy())await new Promise(resolve=>setTimeout(resolve,30));
+  if(nodes.length){const at=Math.max(0,Math.min(typeof pos==='number'?pos:view.state.selection.from,view.state.doc.content.size));commit(view.state.tr.insert(at,...nodes).scrollIntoView());}
+  else notify('附件导入未完成，请检查文件是否可读');
  }
  async function importResult(id,generation,result){
   const item=imports.get(id);if(item){imports.delete(id);pending=Math.max(0,pending-1);item.resolve(item.epoch===env.epoch()&&generation===env.epoch()?result:{ok:false});}
@@ -401,8 +786,8 @@ export function makeTools(env){
   },
   view(v){view=v;const observer=new ResizeObserver(schedule);observer.observe(v.dom);schedule();return {update(){if(dragSource?.isConnected)dragSource.classList.add('editor-drag-source');env.refreshToc?.();schedule();},destroy(){clearDragGhost();observer.disconnect();clearTimeout(uiTimer);uiTimer=null;}};}
  });
- return {plugin,run,refresh,state:()=>lastUI?JSON.parse(lastUI):{},ui:schedule,uiNow:ui,uploader,importResult,exportReady,hasPending:()=>pending>0,
-  reset(){clearDragGhost();clearTimeout(uiTimer);uiTimer=null;collapsed.clear();hover=0;blockHandleVisible=false;blockSelection=false;newParagraphPos=null;dragPreview=null;contextRequest=null;suppressedSlash=null;slashIndex=0;query='';lastUI='';searchIndex=-1;lastSlash='';for(const item of imports.values())item.resolve({ok:false});imports.clear();bookmarks.clear();pending=0;},
+ return {plugin,run,refresh,state:()=>lastUI?JSON.parse(lastUI):{},ui:schedule,uiNow:ui,uploader,importUrls,importResult,exportReady,hasPending:()=>pending>0,presenting:()=>presenting,
+  reset(){if(presenting){presentCleanup();presentSaved=null;}clearDragGhost();clearTimeout(uiTimer);uiTimer=null;collapsed.clear();hover=0;blockHandleVisible=false;blockSelection=false;newParagraphPos=null;dragPreview=null;contextRequest=null;suppressedSlash=null;slashIndex=0;query='';lastUI='';searchIndex=-1;lastSlash='';for(const item of imports.values())item.resolve({ok:false});imports.clear();bookmarks.clear();pending=0;},
   selectedCode:()=>topBlock(view.state.selection.from),
  };
 }

@@ -15,6 +15,8 @@ Item {
     property alias editor: editorFacade
     required property Item sceneItem
     property var editorState: ({outline: [], stats: {}, block: null, slash: null, search: {total: 0, current: 0}})
+    readonly property bool presenting: !!(editorState && editorState.present && editorState.present.active)
+    signal presentationRequested(bool fromCursor)
     signal documentReady()
     readonly property bool popupActive: tools.popupActive || attachmentDialog.visible || exportDialog.visible
     property bool exporting: false
@@ -93,6 +95,8 @@ Item {
         function notice(text) { root.notify(text) }
         function dismissSlash() { tools.closeSlash() }
         function requestTool(name) { if (name === "math") tools.openMath(); else if (name === "image") tools.openImage() }
+        function exitPresentation() { root.action("presentExit") }
+        function requestPresentation(args) { root.presentationRequested(!!(args && args.fromCursor)) }
         function copyText(text) { root.controller.copyText(text) }
         function openLink(href) { root.controller.openLink(href) }
         function importFile(request, generation, source, name, data) { root.controller.importAttachment(request, generation, source, name, data) }
@@ -156,6 +160,7 @@ Item {
         settings.pluginsEnabled: false
         settings.webGLEnabled: false
         settings.errorPageEnabled: false
+        settings.navigateOnDropEnabled: false
         onNavigationRequested: function(request) { if (request.url.toString() !== "qrc:/editor/index.html") request.action = WebEngineNavigationRequest.IgnoreRequest }
         onContextMenuRequested: function(request) {
             request.accepted = true
@@ -168,6 +173,8 @@ Item {
     EditorTools {
         id: tools
         anchors.fill: parent
+        presenting: root.presenting
+        visible: !root.presenting
         source: root; session: root.session; controller: root.controller; sceneItem: root.sceneItem
     }
     NotesFilePicker {

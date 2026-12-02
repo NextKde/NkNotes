@@ -88192,8 +88192,14 @@
     let suppressedSlash = null, blockSelection = false, newParagraphPos = null, dragPreview = null, dragGhost = null, dragSource = null, contextRequest = null;
     let pending = 0, request = 0, clipboardBlock = null;
     const imports = /* @__PURE__ */ new Map(), bookmarks = /* @__PURE__ */ new Map();
+    let presenting = false, presentSections = [], presentIndex = 0, presentTarget = 0, presentSaved = null;
+    let presentSettleTimer = 0, presentCursorTimer = 0, presentResizeTimer = 0, presentScrollFrame = 0;
+    let presentLaser = true, presentMode2 = "page", presentWheelAt = 0, presentActivityTick = 0;
+    let presentLaserDot = null, presentTrail = null, presentTrailCtx = null, presentTrailFrame = 0;
+    let presentPointer = null, presentLastPush = 0, presentPulse = null, presentTrailPoints = [];
+    const presentMoveEvent = "onpointerrawupdate" in window ? "pointerrawupdate" : "mousemove";
     const key4 = new PluginKey("nextnotesTools");
-    const editable2 = () => env.canEdit() && !env.busy();
+    const editable2 = () => env.canEdit() && !env.busy() && !presenting;
     const notify = (text6) => env.bridge()?.notice(text6);
     function topBlock(pos) {
       if (!view2) return null;
@@ -88227,6 +88233,399 @@
       view2.state.doc.forEach((node2, pos) => out.push({ node: node2, pos }));
       return out;
     }
+    function presentPadding() {
+      return Math.min(140, Math.max(24, window.innerHeight * 0.12));
+    }
+    function presentTop(pos) {
+      if (!pos) return 0;
+      const dom = view2.nodeDOM(pos);
+      if (!dom || typeof dom.getBoundingClientRect !== "function") return null;
+      return Math.max(0, dom.getBoundingClientRect().top + window.scrollY);
+    }
+    function presentBuild(split2) {
+      const sections = [];
+      view2.state.doc.forEach((node2, pos) => {
+        if (node2.type.name === "heading" && node2.attrs.level <= split2) sections.push({ pos, title: node2.textContent || "\u65E0\u6807\u9898", level: node2.attrs.level });
+      });
+      if (!sections.length || sections[0].pos > 0) {
+        const lead = view2.state.doc.textBetween(0, sections.length ? sections[0].pos : view2.state.doc.content.size, " ").trim();
+        if (lead || !sections.length) sections.unshift({ pos: 0, title: "", level: 0 });
+      }
+      return sections;
+    }
+    function presentIndexAt(target) {
+      if (presentSections.length && target >= Math.max(0, document.documentElement.scrollHeight - window.innerHeight) - 2) return presentSections.length - 1;
+      const pad2 = presentPadding();
+      let index2 = 0;
+      presentSections.forEach((section, at) => {
+        const top2 = presentTop(section.pos);
+        if (top2 !== null && top2 - pad2 <= target + 8) index2 = at;
+      });
+      return index2;
+    }
+    function presentIndexForPos(pos) {
+      let index2 = 0;
+      presentSections.forEach((section, at) => {
+        if (section.pos <= pos) index2 = at;
+      });
+      return index2;
+    }
+    function presentScrollTo(top2) {
+      if (!presenting) return;
+      const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      presentTarget = Math.max(0, Math.min(top2, max));
+      window.scrollTo({ top: presentTarget, behavior: "smooth" });
+      presentIndex = presentIndexAt(presentTarget);
+      clearTimeout(presentSettleTimer);
+      presentSettleTimer = setTimeout(() => {
+        presentSettleTimer = 0;
+        if (!presenting) return;
+        presentIndex = presentIndexAt(window.scrollY);
+        presentTarget = window.scrollY;
+        schedule();
+      }, 420);
+      schedule();
+    }
+    function presentGo(index2) {
+      if (index2 < 0 || index2 >= presentSections.length) return false;
+      const top2 = presentTop(presentSections[index2].pos);
+      presentIndex = index2;
+      presentScrollTo(index2 === 0 ? 0 : Math.max(0, (top2 ?? 0) - presentPadding()));
+      return true;
+    }
+    function presentNext() {
+      if (!presenting) return false;
+      const vh = window.innerHeight, docHeight = document.documentElement.scrollHeight;
+      const max = Math.max(0, docHeight - vh);
+      if (presentTarget >= max - 6) return false;
+      if (presentMode2 === "page") {
+        if (presentIndex < presentSections.length - 1) return presentGo(presentIndex + 1);
+        presentScrollTo(max);
+        return true;
+      }
+      presentScrollTo(Math.min(presentTarget + vh * 0.86, max));
+      return true;
+    }
+    function presentPrev() {
+      if (!presenting) return false;
+      if (presentTarget <= 6) return false;
+      if (presentMode2 === "page") {
+        const index2 = presentIndexAt(presentTarget);
+        if (index2 > 0) return presentGo(index2 - 1);
+        presentScrollTo(0);
+        return true;
+      }
+      presentScrollTo(Math.max(0, presentTarget - window.innerHeight * 0.86));
+      return true;
+    }
+    function presentApply() {
+      document.body.classList.toggle("presenting", presenting);
+      document.body.classList.toggle("present-laser", presenting && presentLaser);
+    }
+    const TRAIL_SIZE = 440, TRAIL_MS = 500, TRAIL_REACH = 180;
+    function presentSizeLaser() {
+      if (!presentTrail) return;
+      const ratio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      presentTrail.style.width = TRAIL_SIZE + "px";
+      presentTrail.style.height = TRAIL_SIZE + "px";
+      presentTrail.width = Math.round(TRAIL_SIZE * ratio);
+      presentTrail.height = Math.round(TRAIL_SIZE * ratio);
+      presentTrailCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      presentClearTrail();
+    }
+    function presentEnsureLaser() {
+      if (presentLaserDot) return;
+      const trail2 = document.createElement("canvas");
+      trail2.className = "present-trail";
+      trail2.setAttribute("aria-hidden", "true");
+      const dot2 = document.createElement("div");
+      dot2.className = "present-laser-dot";
+      dot2.setAttribute("aria-hidden", "true");
+      const core = document.createElement("div");
+      core.className = "present-laser-core";
+      dot2.appendChild(core);
+      document.body.append(trail2, dot2);
+      presentTrail = trail2;
+      presentTrailCtx = trail2.getContext("2d");
+      presentLaserDot = dot2;
+      presentSizeLaser();
+    }
+    function presentRemoveLaser() {
+      presentClearTrail();
+      if (presentTrail) presentTrail.remove();
+      if (presentLaserDot) presentLaserDot.remove();
+      presentTrail = presentTrailCtx = presentLaserDot = null;
+    }
+    function presentClearTrail() {
+      presentTrailPoints = [];
+      presentPointer = null;
+      presentLastPush = 0;
+      presentPulse = null;
+      if (presentTrailFrame) {
+        cancelAnimationFrame(presentTrailFrame);
+        presentTrailFrame = 0;
+      }
+      if (presentTrailCtx && presentTrail) presentTrailCtx.clearRect(0, 0, TRAIL_SIZE, TRAIL_SIZE);
+    }
+    function presentLaserFade(fromX, fromY, toX, toY, peak, color2 = "255,59,48") {
+      const fade = presentTrailCtx.createLinearGradient(fromX, fromY, toX, toY);
+      fade.addColorStop(0, "rgba(" + color2 + ",0)");
+      fade.addColorStop(0.28, "rgba(" + color2 + "," + peak * 0.4 + ")");
+      fade.addColorStop(1, "rgba(" + color2 + "," + peak + ")");
+      return fade;
+    }
+    function presentPaintTrail() {
+      presentTrailFrame = 0;
+      if (!presenting || !presentLaser || !presentTrailCtx || !presentPointer) return;
+      const now = performance.now(), ctx = presentTrailCtx, pointer = presentPointer;
+      presentTrailPoints = presentTrailPoints.filter((point3) => now - point3.t < TRAIL_MS);
+      const points = presentTrailPoints;
+      const originX = pointer.x - TRAIL_SIZE / 2, originY = pointer.y - TRAIL_SIZE / 2;
+      presentTrail.style.transform = "translate3d(" + originX + "px," + originY + "px,0)";
+      ctx.clearRect(0, 0, TRAIL_SIZE, TRAIL_SIZE);
+      let stale = 0;
+      if (points.length > 1) {
+        const head = points[points.length - 1];
+        let first = 0;
+        while (first < points.length - 2 && Math.hypot(points[first + 1].x - pointer.x, points[first + 1].y - pointer.y) > TRAIL_REACH) first++;
+        const tail = points[first];
+        stale = Math.max(0, Math.min(1, (TRAIL_MS - (now - head.t)) / 420));
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(tail.x - originX, tail.y - originY);
+        for (let at = first + 1; at < points.length; at++) ctx.lineTo(points[at].x - originX, points[at].y - originY);
+        ctx.globalAlpha = stale;
+        ctx.strokeStyle = presentLaserFade(tail.x - originX, tail.y - originY, head.x - originX, head.y - originY, 0.18);
+        ctx.lineWidth = 18;
+        ctx.stroke();
+        ctx.strokeStyle = presentLaserFade(tail.x - originX, tail.y - originY, head.x - originX, head.y - originY, 0.65);
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+        ctx.strokeStyle = presentLaserFade(tail.x - originX, tail.y - originY, head.x - originX, head.y - originY, 1, "255,96,80");
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      if (presentPulse) {
+        const progress = (now - presentPulse.t) / 340;
+        if (progress < 1) {
+          ctx.beginPath();
+          ctx.arc(presentPulse.x - originX, presentPulse.y - originY, 6 + 26 * progress, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255,96,84," + (0.55 * (1 - progress)).toFixed(3) + ")";
+          ctx.lineWidth = 2.6 * (1 - progress) + 0.6;
+          ctx.stroke();
+        } else presentPulse = null;
+      }
+      if (points.length && stale > 0 || presentPulse) presentTrailFrame = requestAnimationFrame(presentPaintTrail);
+    }
+    function presentMoveLaser(event) {
+      if (!presentLaser || !presentLaserDot) return;
+      const now = performance.now(), x = event.clientX, y = event.clientY;
+      presentPointer = { x, y };
+      presentLaserDot.style.opacity = 1;
+      presentLaserDot.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+      const last2 = presentTrailPoints[presentTrailPoints.length - 1];
+      if (!last2 || now - presentLastPush >= 6 || Math.hypot(x - last2.x, y - last2.y) > 3) {
+        presentTrailPoints.push({ x, y, t: now });
+        presentLastPush = now;
+        if (presentTrailPoints.length > 160) presentTrailPoints.splice(0, presentTrailPoints.length - 160);
+      }
+      if (!presentTrailFrame) presentTrailFrame = requestAnimationFrame(presentPaintTrail);
+    }
+    function presentLaserPulse(event) {
+      if (!presenting || !presentLaser || !presentLaserDot || event.button !== 0) return;
+      presentPointer = { x: event.clientX, y: event.clientY };
+      presentPulse = { x: event.clientX, y: event.clientY, t: performance.now() };
+      if (!presentTrailFrame) presentTrailFrame = requestAnimationFrame(presentPaintTrail);
+    }
+    function presentSetLaser(enabled) {
+      presentLaser = !!enabled;
+      document.body.classList.toggle("present-laser", presenting && presentLaser);
+      if (!presentLaser) {
+        presentClearTrail();
+        if (presentLaserDot) presentLaserDot.style.opacity = 0;
+      }
+      schedule();
+      return true;
+    }
+    function presentSetMode(mode) {
+      presentMode2 = mode === "continuous" ? "continuous" : "page";
+      if (presenting) presentGo(presentIndex);
+      schedule();
+      return true;
+    }
+    function presentWheel(event) {
+      if (!presenting || presentMode2 !== "page") return;
+      const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      event.preventDefault();
+      const now = Date.now();
+      if (now - presentWheelAt < 520) return;
+      presentWheelAt = now;
+      if (delta > 0) presentNext();
+      else presentPrev();
+    }
+    function presentClick(event) {
+      if (!presenting) return;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target.closest?.("button,input,textarea,select,.link-hint")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.clientX <= window.innerWidth * 0.22) presentPrev();
+      else presentNext();
+    }
+    function presentOnMousemove(event) {
+      if (!presenting) return;
+      const x = event && typeof event.clientX === "number" ? event.clientX : -1;
+      if (x >= 0) {
+        presentMoveLaser(event);
+        const now = performance.now();
+        if (now - presentActivityTick < 40) return;
+        presentActivityTick = now;
+      }
+      document.body.classList.toggle("present-edge-prev", x >= 0 && x < window.innerWidth * 0.1);
+      document.body.classList.toggle("present-edge-next", x >= 0 && x > window.innerWidth * 0.9);
+      document.body.classList.remove("present-idle");
+      clearTimeout(presentCursorTimer);
+      presentCursorTimer = setTimeout(() => {
+        if (presenting) document.body.classList.add("present-idle");
+      }, 1800);
+    }
+    function presentOnMouseleave() {
+      if (presentLaserDot) presentLaserDot.style.opacity = 0;
+    }
+    function presentOnScroll() {
+      if (!presenting || presentSettleTimer || presentScrollFrame) return;
+      presentScrollFrame = requestAnimationFrame(() => {
+        presentScrollFrame = 0;
+        if (!presenting || presentSettleTimer) return;
+        presentIndex = presentIndexAt(window.scrollY);
+        presentTarget = window.scrollY;
+        schedule();
+      });
+    }
+    function presentOnResize() {
+      if (!presenting || !presentSections.length) return;
+      clearTimeout(presentResizeTimer);
+      presentResizeTimer = setTimeout(() => {
+        if (!presenting || !presentSections.length) return;
+        const top2 = presentTop(presentSections[presentIndex].pos);
+        const target = presentIndex === 0 ? 0 : Math.max(0, (top2 ?? 0) - presentPadding());
+        const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        presentTarget = Math.min(target, max);
+        window.scrollTo({ top: presentTarget, behavior: "auto" });
+        presentIndex = presentIndexAt(presentTarget);
+        presentSizeLaser();
+        schedule();
+      }, 120);
+    }
+    function presentKey(event) {
+      if (!presenting || event.isComposing) return false;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        env.bridge()?.exitPresentation?.();
+        return true;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) return false;
+      let handled = true;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown") presentNext();
+      else if (event.key === " ") (event.shiftKey ? presentPrev : presentNext)();
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp") presentPrev();
+      else if (event.key === "Home") presentGo(0);
+      else if (event.key === "End") presentGo(presentSections.length - 1);
+      else if (event.key === "l" || event.key === "L") presentSetLaser(!presentLaser);
+      else if (event.key === "m" || event.key === "M") presentSetMode(presentMode2 === "page" ? "continuous" : "page");
+      else handled = false;
+      if (handled) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return handled;
+    }
+    function presentCleanup() {
+      presenting = false;
+      presentSections = [];
+      presentIndex = 0;
+      presentTarget = 0;
+      document.removeEventListener("keydown", presentKey, true);
+      document.removeEventListener("click", presentClick, true);
+      document.removeEventListener("mousemove", presentOnMousemove, true);
+      document.removeEventListener("pointerrawupdate", presentOnMousemove, true);
+      document.removeEventListener("pointerdown", presentLaserPulse, true);
+      document.removeEventListener("mouseleave", presentOnMouseleave, true);
+      window.removeEventListener("scroll", presentOnScroll);
+      window.removeEventListener("resize", presentOnResize);
+      window.removeEventListener("wheel", presentWheel);
+      clearTimeout(presentCursorTimer);
+      clearTimeout(presentSettleTimer);
+      clearTimeout(presentResizeTimer);
+      presentCursorTimer = presentSettleTimer = presentResizeTimer = 0;
+      if (presentScrollFrame) cancelAnimationFrame(presentScrollFrame);
+      presentScrollFrame = 0;
+      presentRemoveLaser();
+      if (document.body) document.body.classList.remove("presenting", "present-laser", "present-idle", "present-edge-prev", "present-edge-next");
+      document.documentElement.classList.remove("presenting");
+    }
+    function presentStart(args = {}) {
+      if (presenting || !view2 || env.busy() || env.sourceMode?.()) return false;
+      presenting = true;
+      presentLaser = args.laser !== false;
+      presentMode2 = args.mode === "continuous" ? "continuous" : "page";
+      presentSaved = { scrollY: window.scrollY, selection: view2.state.selection.toJSON(), collapsed: new Set(collapsed) };
+      collapsed.clear();
+      refresh();
+      env.setPresenting?.(true);
+      document.documentElement.classList.add("presenting");
+      presentApply();
+      presentEnsureLaser();
+      presentWheelAt = 0;
+      presentActivityTick = 0;
+      presentSections = presentBuild(Math.max(1, Math.min(6, Number(args.split) || 2)));
+      presentIndex = 0;
+      presentTarget = window.scrollY;
+      document.addEventListener("keydown", presentKey, true);
+      document.addEventListener("click", presentClick, true);
+      document.addEventListener("mousemove", presentOnMousemove, true);
+      if (presentMoveEvent !== "mousemove") document.addEventListener(presentMoveEvent, presentOnMousemove, true);
+      document.addEventListener("pointerdown", presentLaserPulse, true);
+      document.addEventListener("mouseleave", presentOnMouseleave, true);
+      window.addEventListener("scroll", presentOnScroll, { passive: true });
+      window.addEventListener("resize", presentOnResize);
+      window.addEventListener("wheel", presentWheel, { passive: false });
+      presentOnMousemove();
+      presentGo(args.fromCursor ? presentIndexForPos(view2.state.selection.from) : 0);
+      schedule();
+      return true;
+    }
+    function presentExit() {
+      if (!presenting) return false;
+      const saved = presentSaved;
+      presentSaved = null;
+      presentCleanup();
+      if (view2) {
+        env.setPresenting?.(false);
+        if (saved) try {
+          view2.dispatch(view2.state.tr.setSelection(TextSelection.fromJSON(view2.state.doc, saved.selection)).setMeta("addToHistory", false));
+        } catch {
+        }
+      }
+      if (saved) {
+        window.scrollTo(0, saved.scrollY);
+        collapsed = new Set(saved.collapsed);
+      }
+      refresh();
+      schedule();
+      return true;
+    }
+    function presentShortcut(event) {
+      if (presenting || event.key !== "F5" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      env.bridge()?.requestPresentation?.({ fromCursor: !!event.shiftKey });
+    }
+    document.addEventListener("keydown", presentShortcut, true);
     function matches2(doc5 = view2.state.doc) {
       if (!query) return [];
       if (doc5 === cachedMatchesDoc && query === cachedMatchesQuery && caseSensitive === cachedMatchesCase) return cachedMatches;
@@ -88383,6 +88782,7 @@
       const node2 = view2.state.selection.node;
       if (node2?.type.name === "image") state.image = { pos: view2.state.selection.from, ...node2.attrs };
       if (node2 && ["math_inline", "math_block"].includes(node2.type.name)) state.math = { pos: view2.state.selection.from, source: node2.textContent, display: node2.type.name === "math_block" };
+      if (presenting) state.present = { active: true, index: presentIndex + 1, total: presentSections.length, title: presentSections[presentIndex]?.title || "", progress: presentSections.length ? Math.min(1, (presentIndex + 1) / presentSections.length) : 0, mode: presentMode2, laser: presentLaser };
       const encoded = JSON.stringify(state);
       if (encoded !== lastUI) {
         lastUI = encoded;
@@ -88625,6 +89025,19 @@
         refresh();
         return true;
       }
+      if (name2 === "foldAll") {
+        collapsed = new Set(cachedOutline.map((b) => b.pos));
+        refresh();
+        return true;
+      }
+      if (name2 === "presentStart") return presentStart(args);
+      if (name2 === "presentExit") return presentExit();
+      if (name2 === "presentNext") return presentNext();
+      if (name2 === "presentPrev") return presentPrev();
+      if (name2 === "presentGo") return presentGo(Number(args.index) || 0);
+      if (name2 === "presentEnd") return presentGo(presentSections.length - 1);
+      if (name2 === "presentLaser") return presentSetLaser(args.enabled !== false);
+      if (name2 === "presentMode") return presentSetMode(args.mode);
       if (name2 === "copyCode") {
         const b = targetBlock(args);
         if (b?.node.type.name !== "code_block") return false;
@@ -88746,6 +89159,7 @@
           if (!result.ok) continue;
           nodes.push(result.image ? schema5.nodes.image.create({ src: result.url, alt: file.name }) : schema5.text(file.name, [schema5.marks.link.create({ href: result.url })]));
         }
+        if (files.length && !nodes.length) notify("\u9644\u4EF6\u5BFC\u5165\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u662F\u5426\u53EF\u8BFB");
         while (env.busy()) await new Promise((resolve) => setTimeout(resolve, 30));
         return nodes;
       } catch {
@@ -88766,6 +89180,25 @@
       env.report();
       schedule();
       env.bridge().chooseFile(id3, env.epoch());
+    }
+    async function importUrls(uris, pos) {
+      const nodes = [];
+      for (const uri2 of uris) {
+        let name2 = "\u9644\u4EF6";
+        try {
+          name2 = decodeURIComponent(new URL(uri2).pathname.split("/").pop() || name2);
+        } catch {
+        }
+        const result = await makeImport(name2, uri2, "");
+        if (!result.ok) continue;
+        const schema5 = view2.state.schema;
+        nodes.push(result.image ? schema5.nodes.image.create({ src: result.url, alt: name2 }) : schema5.text(name2, [schema5.marks.link.create({ href: result.url })]));
+      }
+      while (env.busy()) await new Promise((resolve) => setTimeout(resolve, 30));
+      if (nodes.length) {
+        const at = Math.max(0, Math.min(typeof pos === "number" ? pos : view2.state.selection.from, view2.state.doc.content.size));
+        commit(view2.state.tr.insert(at, ...nodes).scrollIntoView());
+      } else notify("\u9644\u4EF6\u5BFC\u5165\u672A\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u662F\u5426\u53EF\u8BFB");
     }
     async function importResult(id3, generation, result) {
       const item = imports.get(id3);
@@ -88923,10 +89356,16 @@
       ui: schedule,
       uiNow: ui,
       uploader,
+      importUrls,
       importResult,
       exportReady,
       hasPending: () => pending > 0,
+      presenting: () => presenting,
       reset() {
+        if (presenting) {
+          presentCleanup();
+          presentSaved = null;
+        }
         clearDragGhost();
         clearTimeout(uiTimer);
         uiTimer = null;
@@ -89079,6 +89518,7 @@
   var loaded = false;
   var readonly = true;
   var protectedDoc = false;
+  var presentMode = false;
   var original = "";
   var initialDoc;
   var serializedDoc;
@@ -89145,7 +89585,7 @@
     view.dispatch(closeHistory(view.state.tr));
     sourcePreferred = !wasSource;
     protectedDoc = false;
-    view.setProps({ editable: () => !readonly && !protectedDoc });
+    view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
     focusEditor();
     report();
     return true;
@@ -89245,7 +89685,7 @@
       const protection = sourceMode() ? false : !!exactDocuments.get(documentKey(view.state.doc))?.protected;
       if (protectedDoc !== protection) {
         protectedDoc = protection;
-        view.setProps({ editable: () => !readonly && !protectedDoc });
+        view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
       }
     }
     reportQueued = false;
@@ -89299,12 +89739,13 @@
   }
   function protectedTree(tree) {
     let unsupported = false;
-    const visit2 = (node2) => {
-      if (node2.type === "html" && !/^<br\s*\/?>$/i.test(node2.value.trim())) unsupported = true;
+    const blocks = /* @__PURE__ */ new Set(["root", "blockquote", "listItem", "footnoteDefinition"]);
+    const visit2 = (node2, parent) => {
+      if (node2.type === "html" && !/^<br\s*\/?>$/i.test(node2.value.trim()) && blocks.has(parent?.type ?? "root")) unsupported = true;
       if (node2.type === "paragraph" && node2.children?.[0]?.type === "text" && node2.children[0].value.startsWith(":::")) unsupported = true;
-      node2.children?.forEach(visit2);
+      node2.children?.forEach((child) => visit2(child, node2));
     };
-    visit2(tree);
+    visit2(tree, null);
     return unsupported;
   }
   function parseRich(source, previewUnsupported = true) {
@@ -89367,7 +89808,7 @@
     loaded = true;
     loading = false;
     tools?.refresh();
-    view.setProps({ editable: () => !readonly && !protectedDoc });
+    view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
     mark2("prepareSnapshotMs");
     report();
     mark2("publishMs");
@@ -89606,7 +90047,7 @@
         }
         return false;
       },
-      nodeViews: { raw_source: sourceNodeView({ editable: () => !readonly && !protectedDoc, command: command2, report: scheduleReport, composition: (value) => {
+      nodeViews: { raw_source: sourceNodeView({ editable: () => !readonly && !protectedDoc && !presentMode, command: command2, report: scheduleReport, composition: (value) => {
         composing = value;
         if (value) report();
         else settle();
@@ -89669,6 +90110,29 @@
         return typedTable(v2, event);
       },
       handleDOMEvents: {
+        // Runs before ProseMirror's drop and the drop-indicator plugin, so a
+        // uri-list drop without File objects is imported instead of inserted as
+        // plain file:// text.
+        drop(v2, event) {
+          if (sourceMode()) {
+            event.preventDefault();
+            return true;
+          }
+          if (readonly || protectedDoc) return false;
+          if (v2.dragging || event.dataTransfer?.files?.length) return false;
+          const uris = String(event.dataTransfer?.getData("text/uri-list") || "").split(/\r?\n/).map((value) => value.trim()).filter((value) => value && !value.startsWith("#"));
+          const files = uris.filter((uri2) => {
+            try {
+              return new URL(uri2).protocol === "file:";
+            } catch {
+              return false;
+            }
+          });
+          if (!files.length) return false;
+          event.preventDefault();
+          tools?.importUrls(files, v2.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+          return true;
+        },
         compositionstart() {
           composing = true;
           report();
@@ -89718,8 +90182,12 @@
               }
             }
           }
-          if (event.target.closest("a")) {
-            if (event.ctrlKey || event.metaKey) bridge?.openLink(event.target.closest("a").getAttribute("href"));
+          const link2 = event.target.closest("a");
+          if (link2) {
+            if (event.ctrlKey || event.metaKey) {
+              const href = link2.getAttribute("href");
+              if (href) bridge?.openLink(href);
+            }
             event.preventDefault();
             return true;
           }
@@ -89728,6 +90196,39 @@
       }
     }
   }));
+  function attachLinkHint(v2) {
+    const hint = document.createElement("div");
+    hint.className = "link-hint";
+    hint.setAttribute("role", "tooltip");
+    hint.hidden = true;
+    hint.textContent = (navigator.platform || "").includes("Mac") ? "\u2318+\u5355\u51FB\u6253\u5F00\u94FE\u63A5" : "Ctrl+\u5355\u51FB\u6253\u5F00\u94FE\u63A5";
+    document.body.append(hint);
+    const hide = () => {
+      hint.hidden = true;
+    };
+    const place = (event) => {
+      hint.style.left = Math.min(event.clientX + 14, window.innerWidth - hint.offsetWidth - 8) + "px";
+      hint.style.top = Math.min(event.clientY + 20, window.innerHeight - hint.offsetHeight - 8) + "px";
+    };
+    v2.dom.addEventListener("mouseover", (event) => {
+      const link2 = event.target.closest?.("a");
+      if (!link2 || sourceMode()) {
+        hide();
+        return;
+      }
+      hint.hidden = false;
+      place(event);
+    });
+    v2.dom.addEventListener("mousemove", (event) => {
+      if (!hint.hidden) place(event);
+    });
+    v2.dom.addEventListener("mouseout", (event) => {
+      const link2 = event.target.closest?.("a");
+      if (link2 && !link2.contains(event.relatedTarget)) hide();
+    });
+    v2.dom.addEventListener("mousedown", hide);
+    window.addEventListener("scroll", hide, true);
+  }
   async function start() {
     wikiCompletion = completion({ busy, epoch: () => epoch, canEdit: () => loaded && !readonly && !protectedDoc && !sourceMode(), lookup: (query, id3) => bridge?.lookupWiki(query, id3), relative: (path3) => {
       const current = new URL(documentBase).pathname, base2 = decodeURIComponent(current).split("/");
@@ -89740,7 +90241,10 @@
       const relative = "../".repeat(from2.length) + to.join("/");
       return relative.includes("/") ? relative : "./" + relative;
     } });
-    tools = makeTools({ editor: () => editor, bridge: () => bridge, busy, canEdit: () => loaded && !readonly && !protectedDoc && !sourceMode(), epoch: () => epoch, command: command2, report, nativeTool: (name2) => bridge?.requestTool(name2), refreshToc: () => toc?.refresh(), waitForPreview: waitForCodePreviews });
+    tools = makeTools({ editor: () => editor, bridge: () => bridge, busy, canEdit: () => loaded && !readonly && !protectedDoc && !sourceMode(), sourceMode: () => sourceMode(), setPresenting: (active3) => {
+      presentMode = !!active3;
+      view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
+    }, epoch: () => epoch, command: command2, report, nativeTool: (name2) => bridge?.requestTool(name2), refreshToc: () => toc?.refresh(), waitForPreview: waitForCodePreviews });
     toc = tocPlugin(() => view, (pos) => tools.run("jump", { pos }));
     editor = await Editor.make().config((ctx) => {
       ctx.set(prismConfig.key, { configureRefractor: () => refractor });
@@ -89751,10 +90255,11 @@
       } }));
       ctx.set(rootCtx, document.querySelector("#editor"));
       ctx.set(defaultValueCtx, "");
-      ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, editable: () => !readonly && !protectedDoc, attributes: { "aria-label": "\u7B14\u8BB0\u6240\u89C1\u5373\u6240\u5F97\u7F16\u8F91\u5668", role: "textbox", "aria-multiline": "true", spellcheck: "true" } }));
+      ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, editable: () => !readonly && !protectedDoc && !presentMode, attributes: { "aria-label": "\u7B14\u8BB0\u6240\u89C1\u5373\u6240\u5F97\u7F16\u8F91\u5668", role: "textbox", "aria-multiline": "true", spellcheck: "true" } }));
     }).use(commonmark.filter((plugin) => plugin !== docSchema)).use(documentSchema).use(gfm2).use(history2).use(upload).use(clipboard).use(cursor).use(indent2).use(trailing).use(prism).use(sourceSchema).use(math3).use(wiki2).use($prose(() => wikiCompletion.plugin)).use(toc.plugins).use($prose(() => tools.plugin)).use(hostPlugin).create();
     view = action((ctx) => ctx.get(editorViewCtx));
     initialDoc = view.state.doc;
+    attachLinkHint(view);
     window.nextnotes = {
       openMath: () => {
         tools.uiNow();
@@ -89798,7 +90303,7 @@
         imageWidths = options.imageWidths || {};
         for (const image2 of view.dom.querySelectorAll("img[data-original-src]")) image2.style.width = imageWidths[image2.dataset.originalSrc] ? imageWidths[image2.dataset.originalSrc] + "px" : "";
         readonly = !!options.readonly;
-        view.setProps({ editable: () => !readonly && !protectedDoc });
+        view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
         sourceView()?.refresh();
         for (const [key4, value] of Object.entries(options.theme || {})) document.documentElement.style.setProperty("--" + key4, value);
       });

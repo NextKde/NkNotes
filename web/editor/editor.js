@@ -23,7 +23,7 @@ import {Decoration} from '@milkdown/kit/prose/view';
 import {undo, redo, undoDepth, redoDepth, closeHistory} from '@milkdown/kit/prose/history';
 import {deleteRow, deleteColumn, deleteTable} from '@milkdown/kit/prose/tables';
 let tools,toc,wikiCompletion;let imageWidths={};
-let editor, view, bridge, epoch=0, sequence=0, loaded=false, readonly=true, protectedDoc=false;
+let editor, view, bridge, epoch=0, sequence=0, loaded=false, readonly=true, protectedDoc=false, presentMode=false;
 let original='', initialDoc, serializedDoc, serialized='', initialSemantic='', composing=false, pendingFlush=0, pendingRestore=null;
 let semanticDoc,semanticOriginal;
 let fullPrefix='',sourcePreferred=false,sourceContext=0,sourceEdited=false,previousSource='';const exactDocuments=new Map();
@@ -60,7 +60,7 @@ function toggleSource(){
  // Associate the exact source with their settled document, before publishing it.
  if(wasSource)exactDocuments.set(documentKey(view.state.doc),{text,prefix:fullPrefix});
  view.dispatch(closeHistory(view.state.tr));sourcePreferred=!wasSource;
- protectedDoc=false;view.setProps({editable:()=>!readonly&&!protectedDoc});focusEditor();report();return true;
+ protectedDoc=false;view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});focusEditor();report();return true;
 }
 
 let reportQueued=false, loading=false, documentBase='file:///';
@@ -121,7 +121,7 @@ function currentFormat(){
 function report(){
  if(view&&!loading&&loaded){
   sourcePreferred=sourceMode();view.dom.setAttribute('aria-label',sourcePreferred?'Markdown 源码编辑器':'笔记所见即所得编辑器');const protection=sourceMode()?false:!!exactDocuments.get(documentKey(view.state.doc))?.protected;
-  if(protectedDoc!==protection){protectedDoc=protection;view.setProps({editable:()=>!readonly&&!protectedDoc});}
+  if(protectedDoc!==protection){protectedDoc=protection;view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});}
  }
  reportQueued=false;if(!bridge||!view||loading)return;
  const map=plainMap(), raw=sourceMode(), snapshot={epoch,sequence:++sequence,loaded,sourceMode:raw,protected:raw?false:protectedDoc,composing:busy()||!!tools?.hasPending(),
@@ -140,12 +140,16 @@ function settle(){
 }
 function protectedTree(tree){
  let unsupported=false;
- const visit=node=>{
-  if(node.type==='html'&&!/^<br\s*\/?>$/i.test(node.value.trim()))unsupported=true;
+ // Inline HTML (for example a code-shaped <name> token inside a paragraph)
+ // remains a visible atom in the schema and round-trips verbatim, so it can
+ // stay editable. Block-level HTML would be normalized, so it stays protected.
+ const blocks=new Set(['root','blockquote','listItem','footnoteDefinition']);
+ const visit=(node,parent)=>{
+  if(node.type==='html'&&!/^<br\s*\/?>$/i.test(node.value.trim())&&blocks.has(parent?.type??'root'))unsupported=true;
 
   if(node.type==='paragraph'&&node.children?.[0]?.type==='text'&&node.children[0].value.startsWith(':::'))unsupported=true;
-  node.children?.forEach(visit);
- };visit(tree);return unsupported;
+  node.children?.forEach(child=>visit(child,node));
+ };visit(tree,null);return unsupported;
 }
 function parseRich(source,previewUnsupported=true){
  return action(ctx=>{
@@ -176,7 +180,7 @@ function load(message){
  view.dispatch(layout.setMeta('addToHistory',false));initialDoc=view.state.doc;mark('layoutMs');
  initialSemantic=documentKey(initialDoc);
  if(!sourceMode())exactDocuments.set(documentKey(view.state.doc),{text:fullPrefix+original,prefix:fullPrefix,protected:protectedDoc});
- loaded=true;loading=false;tools?.refresh();view.setProps({editable:()=>!readonly&&!protectedDoc});
+ loaded=true;loading=false;tools?.refresh();view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});
  mark('prepareSnapshotMs');report();mark('publishMs');lastLoadTimings.totalMs=performance.now()-started;return true;
 }
 let restoreSerial=0;
@@ -315,7 +319,7 @@ const hostPlugin=$prose(()=>new Plugin({
   handleScrollToSelection(){if(!sourceView())return false;sourceView().scrollSelection();return true;},
   handlePaste(v,event){if(!sourceMode())return false;if(readonly)return true;v.dispatch(v.state.tr.insertText(event.clipboardData.getData('text/plain')).scrollIntoView());return true;},
   handleDrop(v,event){if(sourceMode()){event.preventDefault();return true;}return false;},
-  nodeViews:{raw_source:sourceNodeView({editable:()=>!readonly&&!protectedDoc,command,report:scheduleReport,composition:value=>{composing=value;if(value)report();else settle();}}),code_block:codeNodeView,image(node,v,getPos){
+  nodeViews:{raw_source:sourceNodeView({editable:()=>!readonly&&!protectedDoc&&!presentMode,command,report:scheduleReport,composition:value=>{composing=value;if(value)report();else settle();}}),code_block:codeNodeView,image(node,v,getPos){
    const dom=document.createElement('img');
    const update=value=>{if(value.type.name!=='image')return false;node=value;dom.alt=node.attrs.alt||'';dom.dataset.originalSrc=node.attrs.src;dom.style.width=imageWidths[node.attrs.src]?imageWidths[node.attrs.src]+'px':'';
     try{const url=new URL(node.attrs.src,documentBase);dom.src=url.protocol==='file:'?'nkasset:'+url.pathname:url.href;}catch{dom.removeAttribute('src');}return true;};
@@ -340,6 +344,18 @@ const hostPlugin=$prose(()=>new Plugin({
    return typedTable(v,event);
   },
   handleDOMEvents:{
+   // Runs before ProseMirror's drop and the drop-indicator plugin, so a
+   // uri-list drop without File objects is imported instead of inserted as
+   // plain file:// text.
+   drop(v,event){
+    if(sourceMode()){event.preventDefault();return true;}
+    if(readonly||protectedDoc)return false;
+    if(v.dragging||event.dataTransfer?.files?.length)return false;
+    const uris=String(event.dataTransfer?.getData('text/uri-list')||'').split(/\r?\n/).map(value=>value.trim()).filter(value=>value&&!value.startsWith('#'));
+    const files=uris.filter(uri=>{try{return new URL(uri).protocol==='file:';}catch{return false;}});
+    if(!files.length)return false;
+    event.preventDefault();tools?.importUrls(files,v.posAtCoords({left:event.clientX,top:event.clientY})?.pos);return true;
+   },
    compositionstart(){composing=true;report();return false;},
    compositionend(){composing=false;setTimeout(settle,30);return false;},
    focus(){scheduleReport();return false;},blur(){scheduleReport();return false;},
@@ -354,26 +370,44 @@ const hostPlugin=$prose(()=>new Plugin({
       v.dispatch(v.state.tr.setNodeMarkup($pos.before(d),undefined,{...node.attrs,checked:!node.attrs.checked}));return true;
      }}
     }
-    if(event.target.closest('a')){if(event.ctrlKey||event.metaKey)bridge?.openLink(event.target.closest('a').getAttribute('href'));event.preventDefault();return true;}return false;
+    const link=event.target.closest('a');
+    if(link){
+     if(event.ctrlKey||event.metaKey){const href=link.getAttribute('href');if(href)bridge?.openLink(href);}
+     event.preventDefault();return true;
+    }return false;
    }
   }
  }
 }));
+// Hovering a link shows a hand cursor (CSS) and a short hint near the pointer;
+// the link only opens with the platform modifier held.
+function attachLinkHint(v){
+ const hint=document.createElement('div');hint.className='link-hint';hint.setAttribute('role','tooltip');hint.hidden=true;
+ hint.textContent=(navigator.platform||'').includes('Mac')?'⌘+单击打开链接':'Ctrl+单击打开链接';
+ document.body.append(hint);
+ const hide=()=>{hint.hidden=true;};
+ const place=event=>{hint.style.left=Math.min(event.clientX+14,window.innerWidth-hint.offsetWidth-8)+'px';hint.style.top=Math.min(event.clientY+20,window.innerHeight-hint.offsetHeight-8)+'px';};
+ v.dom.addEventListener('mouseover',event=>{const link=event.target.closest?.('a');if(!link||sourceMode()){hide();return;}hint.hidden=false;place(event);});
+ v.dom.addEventListener('mousemove',event=>{if(!hint.hidden)place(event);});
+ v.dom.addEventListener('mouseout',event=>{const link=event.target.closest?.('a');if(link&&!link.contains(event.relatedTarget))hide();});
+ v.dom.addEventListener('mousedown',hide);
+ window.addEventListener('scroll',hide,true);
+}
 async function start(){
  wikiCompletion=completion({busy,epoch:()=>epoch,canEdit:()=>loaded&&!readonly&&!protectedDoc&&!sourceMode(),lookup:(query,id)=>bridge?.lookupWiki(query,id),relative:path=>{
   const current=new URL(documentBase).pathname,base=decodeURIComponent(current).split('/');
   const library=window.noteLibrary||'';const from=decodeURIComponent(current).slice(library.length+1).split('/').slice(0,-1),to=path.split('/');
   while(from.length&&to.length&&from[0]===to[0]){from.shift();to.shift();}const relative='../'.repeat(from.length)+to.join('/');return relative.includes('/')?relative:'./'+relative;
  }});
- tools=makeTools({editor:()=>editor,bridge:()=>bridge,busy,canEdit:()=>loaded&&!readonly&&!protectedDoc&&!sourceMode(),epoch:()=>epoch,command,report,nativeTool:name=>bridge?.requestTool(name),refreshToc:()=>toc?.refresh(),waitForPreview:waitForCodePreviews});
+ tools=makeTools({editor:()=>editor,bridge:()=>bridge,busy,canEdit:()=>loaded&&!readonly&&!protectedDoc&&!sourceMode(),sourceMode:()=>sourceMode(),setPresenting:active=>{presentMode=!!active;view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});},epoch:()=>epoch,command,report,nativeTool:name=>bridge?.requestTool(name),refreshToc:()=>toc?.refresh(),waitForPreview:waitForCodePreviews});
  toc=tocPlugin(()=>view,pos=>tools.run('jump',{pos}));
  editor=await Editor.make().config(ctx=>{
   ctx.set(prismConfig.key,{configureRefractor:()=>allRefractor});
   ctx.update(uploadConfig.key,previous=>({...previous,uploader:(files,schema)=>tools.uploader(files,schema),enableHtmlFileUploader:true,uploadWidgetFactory:(pos,spec)=>{const dom=document.createElement('span');dom.textContent='正在导入附件…';return Decoration.widget(pos,dom,spec);}}));
   ctx.set(rootCtx,document.querySelector('#editor'));ctx.set(defaultValueCtx,'');
-  ctx.update(editorViewOptionsCtx,prev=>({...prev,editable:()=>!readonly&&!protectedDoc,attributes:{'aria-label':'笔记所见即所得编辑器',role:'textbox','aria-multiline':'true',spellcheck:'true'}}));
+  ctx.update(editorViewOptionsCtx,prev=>({...prev,editable:()=>!readonly&&!protectedDoc&&!presentMode,attributes:{'aria-label':'笔记所见即所得编辑器',role:'textbox','aria-multiline':'true',spellcheck:'true'}}));
  }).use(cm.commonmark.filter(plugin=>plugin!==cm.docSchema)).use(documentSchema).use(gfm.gfm).use(history).use(upload).use(clipboard).use(cursor).use(indent).use(trailing).use(prism).use(sourceSchema).use(math).use(wiki).use($prose(()=>wikiCompletion.plugin)).use(toc.plugins).use($prose(()=>tools.plugin)).use(hostPlugin).create();
- view=action(ctx=>ctx.get(editorViewCtx));initialDoc=view.state.doc;
+ view=action(ctx=>ctx.get(editorViewCtx));initialDoc=view.state.doc;attachLinkHint(view);
  window.nextnotes={openMath:()=>{tools.uiNow();bridge?.requestTool('math');},openImage:()=>{tools.uiNow();bridge?.requestTool('image');},command,load,find,restore,tools:tools.run,toolsState:tools.state,exportBody:()=>tools.exportReady(0),snapshot:()=>({epoch,baseUrl:documentBase,source:sourceMode()?fullMarkdown():fullMarkdown().slice(fullPrefix.length),fullSource:fullMarkdown(),sourceMode:sourceMode(),doc:view.state.doc.toJSON(),composing:busy()||!!tools?.hasPending(),selection:view.state.selection.toJSON()}),
   // Available only through an explicitly enabled Chromium debugging endpoint.
   performance:()=>lastLoadTimings,sourceView:()=>sourceView()?.cm,view:()=>view};
@@ -385,7 +419,7 @@ async function start(){
   bridge.optionsRequested.connect(options=>{
    imageWidths=options.imageWidths||{};
    for(const image of view.dom.querySelectorAll('img[data-original-src]'))image.style.width=imageWidths[image.dataset.originalSrc]?imageWidths[image.dataset.originalSrc]+'px':'';
-   readonly=!!options.readonly;view.setProps({editable:()=>!readonly&&!protectedDoc});sourceView()?.refresh();
+   readonly=!!options.readonly;view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});sourceView()?.refresh();
    for(const [key,value] of Object.entries(options.theme||{}))document.documentElement.style.setProperty('--'+key,value);
   });
   bridge.actionRequested.connect(message=>{if(message.epoch===epoch&&(!sourceMode()||['search','findNext'].includes(message.name)))tools.run(message.name,message.args||{});});
