@@ -9,8 +9,9 @@ Item {
     required property var controller
     required property var session
     required property Item sceneItem
+    property bool presenting: false
     property bool outlineVisible: controller.preference("editorOutline", false)
-    readonly property real outlineWidth: outlineVisible && width > 600 ? 200 : 0
+    readonly property real outlineWidth: outlineVisible && !presenting && width > 600 ? 200 : 0
     readonly property var state: source.editorState
     readonly property bool editable: !source.readOnly && !session.composing
     readonly property bool popupActive: slashMenu.visible || blockMenu.visible || mathPanel.visible || codePanel.visible || imagePanel.visible || attachmentsPanel.visible || outlinePanel.visible
@@ -177,30 +178,71 @@ Item {
     Component {
         id: outlineView
         ColumnLayout {
+            id: outlinePanel
+            readonly property var visibleOutline: {
+                const rows = []
+                let hiddenLevel = 0
+                for (const item of (root.state.outline || [])) {
+                    if (hiddenLevel > 0) {
+                        if (item.level > hiddenLevel) continue
+                        hiddenLevel = 0
+                    }
+                    rows.push(item)
+                    if (item.folded) hiddenLevel = item.level
+                }
+                return rows
+            }
+            readonly property bool anyFolded: visibleOutline.some(item => item.folded)
             spacing: 4
             RowLayout {
                 Layout.fillWidth: true
                 Label { text: "大纲"; font.pixelSize: 12; font.bold: true; color: AppTheme.text; Layout.fillWidth: true }
-                LiquidActionButton { text: "展开"; implicitHeight: 24; materialForm: true; onClicked: root.post("unfoldAll") }
+                Text {
+                    text: outlinePanel.anyFolded ? "全部展开" : "全部折叠"
+                    font.pixelSize: 11
+                    color: foldAllTap.pressed ? AppTheme.accentPressed : (foldAllHover.hovered ? AppTheme.accent : AppTheme.mutedText)
+                    Layout.alignment: Qt.AlignVCenter
+                    HoverHandler { id: foldAllHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: foldAllTap; acceptedButtons: Qt.LeftButton; onTapped: root.post(outlinePanel.anyFolded ? "unfoldAll" : "foldAll") }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                }
             }
             ListView {
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                model: root.state.outline || []
-                delegate: LiquidNavigationButton {
+                model: outlinePanel.visibleOutline
+                delegate: RowLayout {
+                    id: outlineRow
                     required property var modelData
-                    width: ListView.view.width; implicitHeight: 28; checkable: false
-                    specificationForm: true; specificationFontSize: 11
-                    text: (modelData.folded ? "▸ " : "▾ ") + modelData.title
-                    leftPadding: 8 + (modelData.level - 1) * 9
-                    Accessible.name: modelData.title + "，左右键折叠或展开"
-                    onClicked: root.post("jump", {pos: modelData.pos})
-                    Keys.onPressed: function(event) { if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) { root.post("toggleFold", {pos: modelData.pos}); event.accepted = true } }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.post("toggleFold", {pos: parent.modelData.pos}) }
+                    width: ListView.view.width; spacing: 0; implicitHeight: 28
+                    Item {
+                        Layout.preferredWidth: 20; Layout.minimumWidth: 20; Layout.fillHeight: true
+                        Layout.leftMargin: 3 + (outlineRow.modelData.level - 1) * 9
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { acceptedButtons: Qt.LeftButton; onTapped: root.post("toggleFold", {pos: outlineRow.modelData.pos}) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: outlineRow.modelData.folded ? "展开标题" : "折叠标题"
+                        Text {
+                            anchors.centerIn: parent
+                            text: outlineRow.modelData.folded ? "▸" : "▾"
+                            font.pixelSize: 11; color: AppTheme.mutedText
+                        }
+                    }
+                    LiquidNavigationButton {
+                        Layout.fillWidth: true
+                        implicitHeight: 28; checkable: false
+                        specificationForm: true; specificationFontSize: 11
+                        text: outlineRow.modelData.title
+                        leftPadding: 4
+                        Accessible.name: outlineRow.modelData.title + "，左右键折叠或展开"
+                        onClicked: root.post("jump", {pos: outlineRow.modelData.pos})
+                        Keys.onPressed: function(event) { if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) { root.post("toggleFold", {pos: outlineRow.modelData.pos}); event.accepted = true } }
+                    }
                 }
                 Label { anchors.centerIn: parent; visible: !parent.count; text: "添加标题后显示大纲"; font.pixelSize: 11; color: AppTheme.mutedText }
                 ScrollBar.vertical: ScrollBar {}
             }
-            Label { text: "左右键或右键折叠标题"; font.pixelSize: 10; color: AppTheme.mutedText }
+            Label { text: "点 ▸/▾ 折叠标题，点标题跳转"; font.pixelSize: 10; color: AppTheme.mutedText }
         }
     }
     Item {

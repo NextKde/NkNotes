@@ -96,6 +96,80 @@ ApplicationWindow {
         || (trashView ? !recycleBin.currentEntry : !controller.path))
     readonly property real editorX: (showSidebar ? sidebarWidth : 0) + (showList ? (width < 800 ? width : browserWidth) : 0)
     readonly property bool popupsOpen: (source.popupActive || knowledgePanel.popupActive || smartDialog.visible || missingLinkDialog.visible) || libraryActions.popupActive || organizer.popupActive || recycleBin.popupActive || actionMenu.visible || outputMenu.visible || insertMenu.visible || shortcutsDialog.visible || formatMenu.visible || tableMenu.visible || linkPanel.visible || paragraphMenu.visible || namePanel.visible || recoveryDialog.visible || discardDialog.visible || folderPanel.visible || notesSettings.visible || discardRecoveryDialog.visible
+    // Presentation reuses the live editor view; the shell only fullscreens,
+    // hides chrome and draws a fading overlay. No second web renderer.
+    readonly property var presentState: source.editorState && source.editorState.present ? source.editorState.present : null
+    readonly property bool presenting: !!presentState
+    property int presentationPreviousVisibility: Window.Windowed
+    property bool presentationLaserPreference: true
+    property string presentationModePreference: "page"
+    function presentationAvailable() {
+        return hasLibrary && !trashView && !!controller.path && !session.sourceMode && !session.composing
+            && !controller.busy && source.webReady && source.visible && !source.popupActive && !source.exporting
+    }
+    function startPresentation(fromCursor) {
+        if (!presentationAvailable()) return
+        closePresentationPanels()
+        source.action("presentStart", {
+            split: controller.preference("presentationSplitLevel", 2),
+            fromCursor: !!fromCursor,
+            mode: controller.preference("presentationMode", "page"),
+            laser: controller.preference("presentationLaser", true)
+        })
+    }
+    function stopPresentation() { if (presenting) source.action("presentExit") }
+    function setPresentationMode(mode) {
+        if (!presenting) return
+        const value = mode === "continuous" ? "continuous" : "page"
+        presentationModePreference = value
+        controller.setPreference("presentationMode", value)
+        source.action("presentMode", {mode: value})
+    }
+    function togglePresentationLaser() {
+        if (!presenting) return
+        const enabled = !(presentState && presentState.laser)
+        presentationLaserPreference = enabled
+        controller.setPreference("presentationLaser", enabled)
+        source.action("presentLaser", {enabled: enabled})
+    }
+    function closePresentationPanels() {
+        if (actionMenu.visible) actionMenu.close()
+        if (outputMenu.visible) outputMenu.close()
+        if (insertMenu.visible) insertMenu.close()
+        if (formatMenu.visible) formatMenu.close()
+        if (tableMenu.visible) tableMenu.close()
+        if (paragraphMenu.visible) paragraphMenu.close()
+        if (folderPanel.visible) folderPanel.close()
+    }
+    onPresentingChanged: {
+        if (presenting) {
+            presentationPreviousVisibility = visibility
+            if (visibility !== Window.FullScreen) visibility = Window.FullScreen
+            Qt.callLater(function() { source.editor.forceActiveFocus(Qt.OtherFocusReason) })
+        } else {
+            if (presentationPreviousVisibility === Window.FullScreen) visibility = Window.FullScreen
+            else if (presentationPreviousVisibility === Window.Maximized) showMaximized()
+            else showNormal()
+            Qt.callLater(root.restoreEditorFocus)
+        }
+    }
+    Connections {
+        target: source
+        function onPresentationRequested(fromCursor) { root.startPresentation(fromCursor) }
+        function onEditorStateChanged() {
+            if (!root.presenting) return
+            const laser = !!(root.presentState && root.presentState.laser)
+            const mode = root.presentState && root.presentState.mode === "continuous" ? "continuous" : "page"
+            if (laser !== root.presentationLaserPreference) {
+                root.presentationLaserPreference = laser
+                root.controller.setPreference("presentationLaser", laser)
+            }
+            if (mode !== root.presentationModePreference) {
+                root.presentationModePreference = mode
+                root.controller.setPreference("presentationMode", mode)
+            }
+        }
+    }
     onClosing: function(close) {
         if (source.exporting) { close.accepted = false; source.notify("正在导出，请完成后再关闭窗口"); return }
         controller.setPreference("width", width); controller.setPreference("height", height)
@@ -111,6 +185,8 @@ ApplicationWindow {
         AppTheme.reduceTransparency = controller.preference("reduceTransparency", false)
         AppTheme.reduceMotion = controller.preference("reduceMotion", false)
         AppTheme.appearanceMode = controller.preference("appearance", "system")
+        root.presentationLaserPreference = controller.preference("presentationLaser", true)
+        root.presentationModePreference = controller.preference("presentationMode", "page")
     }
     NotesTokens { id: tokens }
     Connections {
@@ -129,7 +205,7 @@ ApplicationWindow {
             const item = root.activeFocusItem
             return !!item && typeof item.text === "string" && typeof item.selectAll === "function"
         }
-        blocked: root.popupsOpen || search.inputMethodComposing || localFind.inputMethodComposing || replacement.inputMethodComposing
+        blocked: root.popupsOpen || root.presenting || search.inputMethodComposing || localFind.inputMethodComposing || replacement.inputMethodComposing
         onSidebarRequested: root.toggleNavigation()
         onSearchRequested: root.openGlobalSearch()
         onNewNoteRequested: root.newNote()
@@ -476,6 +552,8 @@ ApplicationWindow {
         }
     }
     header: Item {
+        id: mainHeader
+        visible: !root.presenting
         height: tokens.toolbarHeight
         Rectangle { visible: root.showSidebar; width: root.sidebarWidth; height: parent.height; color: tokens.sidebarBackground }
         Rectangle {
@@ -703,20 +781,122 @@ ApplicationWindow {
     Item {
         id: readingScene
         anchors.fill: parent
+        z: root.presenting ? 1000 : 0
         Rectangle { anchors.fill: parent; color: AppTheme.contentBackground }
         SourceEditor {
             id: source
             session: root.session; controller: root.controller
             sceneItem: readingScene
             allowRestoreFocus: !root.popupsOpen && !noteNameEditor.editing
-            visible: root.hasLibrary && !root.trashView && !!controller.path && root.editorX < root.width
-            x: root.editorX; y: 8 + (controller.externalDocument ? 36 : noteNameEditor.height + 8) + (findBar.visible ? findBar.implicitHeight + 8 : 0)
-            width: Math.max(0, parent.width - x); height: Math.max(0, parent.height - y - statusArea.height)
+            visible: root.hasLibrary && !root.trashView && !!controller.path && (root.presenting || root.editorX < root.width)
+            x: root.presenting ? 0 : root.editorX
+            y: root.presenting ? 0 : 8 + (controller.externalDocument ? 36 : noteNameEditor.height + 8) + (findBar.visible ? findBar.implicitHeight + 8 : 0)
+            width: root.presenting ? parent.width : Math.max(0, parent.width - x)
+            height: root.presenting ? parent.height : Math.max(0, parent.height - y - statusArea.height)
             bodySize: notesSettings.bodySize; readingWidth: tokens.readingWidth; inset: tokens.editorInset
             onDocumentReady: if (findBar.visible) root.updateSearch()
         }
-
-
+        Item {
+            id: presentationChrome
+            anchors.fill: parent
+            z: 20
+            visible: root.presenting
+            enabled: false
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: 3
+                color: AppTheme.withAlpha(AppTheme.text, AppTheme.dark ? 0.12 : 0.07)
+            }
+            Rectangle {
+                anchors { left: parent.left; top: parent.top }
+                height: 3
+                width: parent.width * (root.presentState ? (root.presentState.progress || 0) : 0)
+                color: AppTheme.accent
+                Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            }
+            RowLayout {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 28; rightMargin: 28; bottomMargin: 18 }
+                spacing: 14
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
+                    text: {
+                        const title = controller.noteTitle || ""
+                        const section = root.presentState && root.presentState.title ? root.presentState.title : ""
+                        return section && section !== title ? title + "  ·  " + section : title
+                    }
+                    color: AppTheme.mutedText
+                    font.pixelSize: 12
+                }
+                Row {
+                    id: presentationPager
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 8
+                    enabled: true
+                    LiquidActionButton {
+                        implicitWidth: 32; implicitHeight: 32
+                        iconOnly: true; iconName: "chevron_left"; iconSize: 15
+                        backdrop: readingBackdrop
+                        Accessible.name: "上一页"
+                        onClicked: source.action("presentPrev")
+                        KosToolTip { target: parent; backdrop: readingBackdrop; text: "上一页 (← / PageUp)" }
+                    }
+                    LiquidActionButton {
+                        implicitWidth: 32; implicitHeight: 32
+                        iconOnly: true; iconName: "chevron_right"; iconSize: 15
+                        backdrop: readingBackdrop
+                        Accessible.name: "下一页"
+                        onClicked: source.action("presentNext")
+                        KosToolTip { target: parent; backdrop: readingBackdrop; text: "下一页 (→ / PageDown)" }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    horizontalAlignment: Text.AlignRight
+                    text: root.presentState ? root.presentState.index + " / " + root.presentState.total : ""
+                    color: AppTheme.mutedText
+                    font.pixelSize: 12
+                }
+            }
+        }
+        Row {
+            id: presentationControls
+            anchors.top: parent.top; anchors.right: parent.right
+            anchors.topMargin: 16; anchors.rightMargin: 18
+            spacing: 10
+            z: 22
+            visible: root.presenting
+            opacity: visible ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            LiquidSegmentedControl {
+                width: 132; height: 30
+                materialForm: false
+                backdrop: readingBackdrop
+                labels: ["分页", "连续"]
+                currentIndex: root.presentState && root.presentState.mode === "continuous" ? 1 : 0
+                onSelectionRequested: function(index) { root.setPresentationMode(index === 1 ? "continuous" : "page") }
+                Accessible.name: "演示方式"
+            }
+            LiquidActionButton {
+                implicitWidth: 34; implicitHeight: 30
+                iconOnly: true; iconName: "circle"; iconSize: 16
+                checked: !!(root.presentState && root.presentState.laser)
+                backdrop: readingBackdrop
+                Accessible.name: "激光笔"
+                onClicked: root.togglePresentationLaser()
+                KosToolTip { target: parent; backdrop: readingBackdrop; text: "激光笔 (L)" }
+            }
+            LiquidActionButton {
+                implicitWidth: 34; implicitHeight: 30
+                iconOnly: true; iconName: "xmark"; iconSize: 16
+                backdrop: readingBackdrop
+                Accessible.name: "退出演示"
+                onClicked: root.stopPresentation()
+                KosToolTip { target: parent; backdrop: readingBackdrop; text: "退出演示 (Esc)" }
+            }
+        }
     }
     KnowledgePanel { onBrowseRequested: root.revealList(); id: knowledgePanel; anchors.fill: parent; controller: root.controller; session: root.session; sceneItem: readingScene }
     readonly property bool canEdit: !root.trashView && !!controller.path && !controller.readOnly && !session.protectedContent && !session.webLoading && !source.exporting
@@ -740,17 +920,28 @@ ApplicationWindow {
     }
     Connections { target: session; function onStateChanged() { if (root.pendingFormat) Qt.callLater(root.deliverFormat) } }
     LiquidBackdrop { id: readingBackdrop; sourceItem: readingScene; registerAsDefault: false }
-    KosEmptyState {
+    Column {
         anchors.centerIn: parent; width: Math.min(420, root.width - 64)
         visible: !root.hasLibrary
-        symbol: ""; title: "让想法有处可归"
-        description: "写下想法，让灵感与日常记录有处可归。"
-        actionText: controller.busy ? "正在准备…" : "开始记录"; actionEnabled: !controller.busy
-        onActionTriggered: controller.restoreWorkspace()
+        spacing: 12
+        KosEmptyState {
+            width: parent.width
+            symbol: ""; title: controller.error ? "笔记空间未能打开" : "让想法有处可归"
+            description: controller.error || "写下想法，让灵感与日常记录有处可归。"
+            actionText: controller.busy ? "正在准备…" : controller.error ? "重试打开" : "开始记录"
+            actionEnabled: !controller.busy
+            onActionTriggered: controller.restoreWorkspace()
+        }
+        Button {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "从完整备份恢复"; visible: controller.recoveryAvailable
+            enabled: !controller.busy
+            onClicked: libraryActions.restoreBackup()
+        }
     }
     KosSidebar {
         id: sidebar
-        visible: root.showSidebar
+        visible: root.showSidebar && !root.presenting
         x: 0; y: 0; height: parent.height; width: root.sidebarWidth
         expanded: root.showSidebar; expandedWidth: root.sidebarWidth
         floating: false; surfaceColor: "transparent"
@@ -808,7 +999,7 @@ ApplicationWindow {
     }
     Rectangle {
         id: listColumn
-        visible: root.showList
+        visible: root.showList && !root.presenting
         x: root.showSidebar ? root.sidebarWidth : 0
         width: root.width < 800 ? root.width : root.browserWidth; height: parent.height
         color: AppTheme.contentBackground
@@ -1097,13 +1288,13 @@ ApplicationWindow {
         onEntryActivated: root.listRequested = false
     }
     MouseArea {
-        visible: root.showSidebar; x: root.sidebarWidth - 3; width: 6; height: parent.height; cursorShape: Qt.SplitHCursor
+        visible: root.showSidebar && !root.presenting; x: root.sidebarWidth - 3; width: 6; height: parent.height; cursorShape: Qt.SplitHCursor
         property real startWidth: 0; property real startX: 0
         onPressed: function(mouse) { startWidth = root.sidebarWidth; startX = mapToItem(root.contentItem, mouse.x, mouse.y).x }
         onPositionChanged: function(mouse) { if (pressed) root.sidebarWidth = Math.max(180, Math.min(260, startWidth + mapToItem(root.contentItem, mouse.x, mouse.y).x - startX)) }
     }
     MouseArea {
-        visible: root.showList && root.width >= 800; x: root.editorX - 3; width: 6; height: parent.height; cursorShape: Qt.SplitHCursor
+        visible: root.showList && root.width >= 800 && !root.presenting; x: root.editorX - 3; width: 6; height: parent.height; cursorShape: Qt.SplitHCursor
         property real startWidth: 0; property real startX: 0
         onPressed: function(mouse) { startWidth = root.gallery ? root.galleryWidth : root.listWidth; startX = mapToItem(root.contentItem, mouse.x, mouse.y).x }
         onPositionChanged: function(mouse) { if (pressed) {
@@ -1117,7 +1308,7 @@ ApplicationWindow {
     }
     Item {
         id: editorChrome
-        visible: root.hasLibrary && !root.trashView && root.editorX < root.width
+        visible: root.hasLibrary && !root.trashView && root.editorX < root.width && !root.presenting
         x: root.editorX; width: root.width - x; height: parent.height
         NoteNameEditor {
             id: noteNameEditor
@@ -1171,7 +1362,7 @@ ApplicationWindow {
         id: statusArea
         x: root.hasLibrary && root.editorX < root.width ? root.editorX : 16; width: Math.max(0, root.width - x - 16)
         anchors.bottom: parent.bottom; spacing: 6
-        visible: (!root.trashView && root.editorX < root.width) || !!controller.error
+        visible: ((!root.trashView && root.editorX < root.width) || !!controller.error) && !root.presenting
         Label { Layout.fillWidth: true; elide: Text.ElideRight; text: controller.status + (source.visible && session.formatState ? " · " + session.formatState : "") + (controller.path && source.editorState.stats && source.editorState.stats.characters !== undefined ? " · " + source.editorState.stats.characters + " 字 · " + (source.editorState.stats.approximate ? "约 " : "") + source.editorState.stats.words + " 词 · 约 " + source.editorState.stats.minutes + " 分钟" + (source.editorState.stats.selected ? " · 选中 " + source.editorState.stats.selected + " 字" : "") : ""); color: AppTheme.mutedText; font.pixelSize: 10; leftPadding: tokens.editorInset; bottomPadding: controller.error ? 0 : 12 }
         Rectangle {
             visible: !!controller.error
@@ -1302,6 +1493,7 @@ ApplicationWindow {
         LiquidPopoverItem { text: "大纲 / 折叠"; enabled: !session.sourceMode && source.webReady; onTriggered: source.openTool("outline", actionMenu) }
         LiquidPopoverItem { text: "图片属性…"; enabled: !session.sourceMode && !!source.editorState.image; onTriggered: source.openTool("image", actionMenu) }
         LiquidPopoverItem { text: "代码语言与复制…"; enabled: !session.sourceMode && !!source.editorState.code; onTriggered: source.openTool("code", actionMenu) }
+        LiquidPopoverItem { text: "演示模式"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false) }
         LiquidPopoverItem { text: "附件管理…"; enabled: !session.sourceMode && !controller.externalDocument; onTriggered: source.openTool("attachments", actionMenu) }
     }
     NotesPopover {
@@ -1313,6 +1505,9 @@ ApplicationWindow {
         LiquidPopoverItem { text: "打印…"; enabled: outputMenu.canRender; onTriggered: source.printPreview() }
     }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.popupsOpen && !controller.busy && !session.composing; onActivated: libraryActions.openExternalFile() }
+    Shortcut { sequence: "F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(false) }
+    Shortcut { sequence: "Shift+F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(true) }
+    Shortcut { sequence: "Escape"; enabled: root.presenting; onActivated: root.stopPresentation() }
     NotesContentPopover {
         id: namePanel; sourceItem: readingScene; preferredWidth: 330
         onOpened: nameField.forceActiveFocus()
@@ -1411,9 +1606,9 @@ ApplicationWindow {
                 width: shortcutScroll.availableWidth; spacing: 18
                 Repeater {
                     model: [
-                        {title: "应用与笔记", rows: ["Ctrl+N　新建笔记", "Ctrl+S　保存", "Ctrl+O　临时编辑外部 Markdown", "Ctrl+Shift+I　导入 Markdown", "Ctrl+,　设置", "Ctrl+Shift+F　搜索全部笔记", "Ctrl+Shift+B　显示或隐藏导航", "Alt+← / →　前一篇 / 后一篇笔记"]},
+                        {title: "应用与笔记", rows: ["Ctrl+N　新建笔记", "Ctrl+S　保存", "Ctrl+O　临时编辑外部 Markdown", "Ctrl+Shift+I　导入 Markdown", "Ctrl+,　设置", "Ctrl+Shift+F　搜索全部笔记", "Ctrl+Shift+B　显示或隐藏导航", "Alt+← / →　前一篇 / 后一篇笔记", "F5 / Shift+F5　从头 / 从当前标题演示"]},
                         {title: "列表与画廊", rows: ["方向键　移动游标，Enter / 空格打开", "画廊 ↑ / ↓　移动一行；← / → 移动一项", "Home / End　第一项 / 最后一项", "Ctrl+A　选择当前结果（最多 200 篇）", "Ctrl+空格 / Ctrl+点击　切换选中", "Shift+方向键 / Shift+点击　连续选择", "菜单键 / Shift+F10　当前笔记右键菜单", "Esc　取消多选或拖动"]},
-                        {title: "正文编辑", rows: ["/　插入与转换内容块", "Ctrl+B / Ctrl+I　粗体 / 斜体", "Ctrl+Shift+X　删除线", "Ctrl+E　行内代码", "Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y　撤销 / 重做", "Ctrl+F / Ctrl+H　查找 / 替换", "Alt+Shift+↑ / ↓　移动块", "Enter / Shift+Enter　分段 / 段内换行", "Tab / Shift+Tab　列表缩进、表格导航", "Ctrl+Enter　退出表格", "Ctrl+点击链接　打开链接", "大纲左右键 / 右键　折叠与展开"]},
+                        {title: "正文编辑", rows: ["/　插入与转换内容块", "Ctrl+B / Ctrl+I　粗体 / 斜体", "Ctrl+Shift+X　删除线", "Ctrl+E　行内代码", "Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y　撤销 / 重做", "Ctrl+F / Ctrl+H　查找 / 替换", "Alt+Shift+↑ / ↓　移动块", "Enter / Shift+Enter　分段 / 段内换行", "Tab / Shift+Tab　列表缩进、表格导航", "Ctrl+Enter　退出表格", "Ctrl+点击链接　打开链接", "大纲 ▸/▾、左右键　折叠与展开"]},
                         {title: "Markdown 源码", rows: ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y　撤销 / 重做", "Tab / Shift+Tab　增加 / 减少缩进", "使用工具栏「正文」或更多菜单返回正文"]}
                     ]
                     ColumnLayout {
