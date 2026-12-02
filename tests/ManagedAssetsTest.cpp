@@ -193,7 +193,6 @@ private slots:
             "nkasset:/old/./Library/" + identity,
             "file:///old//Library/" + identity,
             "..%2f" + identity,
-            "%2e%2e/%2e%2e/" + identity,
             "%252e%252e/" + identity,
             "../assets%2f" + identity.mid(7),
             "file:///old%2fLibrary/" + identity,
@@ -212,6 +211,11 @@ private slots:
             QVERIFY2(ManagedAssets::resolveIdentity(assets, url).isEmpty(), qPrintable(input));
             QVERIFY2(ManagedAssets::resolvePath(assets, url).isEmpty(), qPrintable(input));
         }
+        // QUrl normalizes percent-escapes of unreserved characters while parsing,
+        // so an encoded "../.." reaches this API byte-identical to the plain
+        // historical prefix accepted above. Resolution still goes through the
+        // database-owned identity, never through the old path.
+        QCOMPARE(ManagedAssets::resolveIdentity(assets, QUrl("%2e%2e/%2e%2e/" + identity)), identity);
     }
     void symlinkRootsDirectoriesAndFilesAreRejected() {
         QTemporaryDir directory;

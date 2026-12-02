@@ -908,6 +908,9 @@ QVariantMap ManagedStore::Impl::run(const QString &op,const QVariantMap &a) {
     if(path.startsWith("external:")) {
         const auto file=path.mid(9);
         if(op=="read") {require(QDir::isAbsolutePath(file)&&!file.contains(QChar::Null),"unsafePath");auto d=MarkdownFile::decode(bytesAt(file));external.insert(path,d);return {{"ok",true},{"path",path},{"id",path},{"text",d.text},{"baseHash",d.hash},{"readOnly",!d.readOnlyReason.isEmpty()},{"readOnlyReason",d.readOnlyReason}};}
+        // The prefix names existing external documents; it is a reserved, invalid
+        // name when used to create anything inside the managed library.
+        if(op=="create"||op=="createFolder")return {{"ok",false},{"error","invalidName"}};
         if(op!="checkpoint"&&op!="discardDraft"&&op!="saveAs")return {{"ok",false},{"error","externalDocument"}};
     }
     if(op=="read")return document(note(path));

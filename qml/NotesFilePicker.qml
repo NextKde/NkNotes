@@ -42,24 +42,40 @@ QtObject {
         _pending = false
         const dialog = _backend
         _backend = null
-        if (dialog) { dialog.close(); dialog.destroy() }
+        if (dialog) { _detach(dialog); dialog.close(); dialog.destroy() }
     }
     // Components are replaceable by the contract test; only one is instantiated.
     property Component _fileComponent: Component { SystemDialogs.FileDialog {} }
     property Component _folderComponent: Component { SystemDialogs.FolderDialog {} }
     property Component _localComponent: Component { LiquidFilePicker {} }
-    property Connections _backendSignals: Connections {
-        target: root._backend
-        ignoreUnknownSignals: true
-        function onAccepted() { root._complete(root._backend, true) }
-        function onRejected() { root._complete(root._backend, false) }
-        function onVisibleChanged() {
-            if (root._backend && !root._backend.visible) {
-                const dialog = root._backend
-                Qt.callLater(function() { root._hidden(dialog) })
-            }
+    property var _backendHandlers: new Map()
+    // Connect per dialog instead of retargeting one Connections object. destroy()
+    // is deferred and an object destroyed inside its own signal handler can still
+    // emit once more; the closure keeps the originating dialog, so _complete can
+    // ignore a retired backend instead of completing the request that replaced it.
+    function _attach(dialog) {
+        const handlers = {
+            accepted: function() { root._complete(dialog, true) },
+            rejected: function() { root._complete(dialog, false) },
+            hidden: function() {
+                if (!dialog.visible) Qt.callLater(function() { root._hidden(dialog) })
+            },
+            closed: function() { root._hidden(dialog) }
         }
-        function onClosed() { root._hidden(root._backend) }
+        _backendHandlers.set(dialog, handlers)
+        if (dialog.accepted) dialog.accepted.connect(handlers.accepted)
+        if (dialog.rejected) dialog.rejected.connect(handlers.rejected)
+        if (dialog.visibleChanged) dialog.visibleChanged.connect(handlers.hidden)
+        if (dialog.closed) dialog.closed.connect(handlers.closed)
+    }
+    function _detach(dialog) {
+        const handlers = _backendHandlers.get(dialog)
+        if (!handlers) return
+        _backendHandlers.delete(dialog)
+        if (dialog.accepted) try { dialog.accepted.disconnect(handlers.accepted) } catch (error) {}
+        if (dialog.rejected) try { dialog.rejected.disconnect(handlers.rejected) } catch (error) {}
+        if (dialog.visibleChanged) try { dialog.visibleChanged.disconnect(handlers.hidden) } catch (error) {}
+        if (dialog.closed) try { dialog.closed.disconnect(handlers.closed) } catch (error) {}
     }
 
     function toUrl(path) {
@@ -128,6 +144,7 @@ QtObject {
         _backend = component ? component.createObject(sourceItem || root, properties) : null
         if (!_backend) { _fail(qsTr("无法打开文件选择器，请重试。")); return }
         const dialog = _backend
+        _attach(dialog)
         dialog.open()
         // A dialog that opened successfully can be dismissed before the next
         // event-loop turn; its later hiding is cancellation, not a show failure.
@@ -193,6 +210,7 @@ QtObject {
     }
     function _retire(dialog) {
         if (dialog !== _backend) return
+        _detach(dialog)
         _backend = null
         dialog.destroy()
     }
