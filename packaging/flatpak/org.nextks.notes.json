@@ -10,6 +10,7 @@
     "--socket=wayland",
     "--socket=fallback-x11",
     "--device=dri",
+    "--filesystem=home:ro",
     "--env=QT_QPA_PLATFORMTHEME=xdgdesktopportal",
     "--env=QTWEBENGINEPROCESS_PATH=/app/bin/QtWebEngineProcess",
     "--env=QML_IMPORT_PATH=/app/lib/qt6/qml:/app/lib/qml"
