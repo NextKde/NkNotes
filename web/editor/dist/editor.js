@@ -14,9 +14,9 @@
   };
   var __copyProps = (to, from2, except, desc) => {
     if (from2 && typeof from2 === "object" || typeof from2 === "function") {
-      for (let key4 of __getOwnPropNames(from2))
-        if (!__hasOwnProp.call(to, key4) && key4 !== except)
-          __defProp(to, key4, { get: () => from2[key4], enumerable: !(desc = __getOwnPropDesc(from2, key4)) || desc.enumerable });
+      for (let key5 of __getOwnPropNames(from2))
+        if (!__hasOwnProp.call(to, key5) && key5 !== except)
+          __defProp(to, key5, { get: () => from2[key5], enumerable: !(desc = __getOwnPropDesc(from2, key5)) || desc.enumerable });
     }
     return to;
   };
@@ -52,10 +52,10 @@
         if (obj.constructor && !hasOwnConstructor && !hasIsPrototypeOf) {
           return false;
         }
-        var key4;
-        for (key4 in obj) {
+        var key5;
+        for (key5 in obj) {
         }
-        return typeof key4 === "undefined" || hasOwn.call(obj, key4);
+        return typeof key5 === "undefined" || hasOwn.call(obj, key5);
       };
       var setProperty = function setProperty2(target, options) {
         if (defineProperty && options.name === "__proto__") {
@@ -5467,37 +5467,37 @@
     }
   }
   function extension(combined, extension2) {
-    let key4;
-    for (key4 in extension2) {
-      if (own.call(extension2, key4)) {
-        switch (key4) {
+    let key5;
+    for (key5 in extension2) {
+      if (own.call(extension2, key5)) {
+        switch (key5) {
           case "canContainEols": {
-            const right = extension2[key4];
+            const right = extension2[key5];
             if (right) {
-              combined[key4].push(...right);
+              combined[key5].push(...right);
             }
             break;
           }
           case "transforms": {
-            const right = extension2[key4];
+            const right = extension2[key5];
             if (right) {
-              combined[key4].push(...right);
+              combined[key5].push(...right);
             }
             break;
           }
           case "afterExit":
           case "beforeEnter": {
-            const right = extension2[key4];
+            const right = extension2[key5];
             if (right) {
-              combined[key4].push(right);
+              combined[key5].push(right);
             }
             break;
           }
           case "enter":
           case "exit": {
-            const right = extension2[key4];
+            const right = extension2[key5];
             if (right) {
-              Object.assign(combined[key4], right);
+              Object.assign(combined[key5], right);
             }
             break;
           }
@@ -5604,9 +5604,9 @@
         /** @type {unknown} */
         node2
       );
-      let key4;
-      for (key4 in check2) {
-        if (nodeAsRecord[key4] !== checkAsRecord[key4]) return false;
+      let key5;
+      for (key5 in check2) {
+        if (nodeAsRecord[key5] !== checkAsRecord[key5]) return false;
       }
       return true;
     }
@@ -5667,13 +5667,13 @@
 
   // node_modules/zwitch/index.js
   var own2 = {}.hasOwnProperty;
-  function zwitch(key4, options) {
+  function zwitch(key5, options) {
     const settings = options || {};
     function one2(value, ...parameters) {
       let fn = one2.invalid;
       const handlers3 = one2.handlers;
-      if (value && own2.call(value, key4)) {
-        const id3 = String(value[key4]);
+      if (value && own2.call(value, key5)) {
+        const id3 = String(value[key5]);
         fn = own2.call(handlers3, id3) ? handlers3[id3] : one2.unknown;
       }
       if (fn) {
@@ -5690,33 +5690,33 @@
   var own3 = {}.hasOwnProperty;
   function configure2(base2, extension2) {
     let index2 = -1;
-    let key4;
+    let key5;
     if (extension2.extensions) {
       while (++index2 < extension2.extensions.length) {
         configure2(base2, extension2.extensions[index2]);
       }
     }
-    for (key4 in extension2) {
-      if (own3.call(extension2, key4)) {
-        switch (key4) {
+    for (key5 in extension2) {
+      if (own3.call(extension2, key5)) {
+        switch (key5) {
           case "extensions": {
             break;
           }
           /* c8 ignore next 4 */
           case "unsafe": {
-            list2(base2[key4], extension2[key4]);
+            list2(base2[key5], extension2[key5]);
             break;
           }
           case "join": {
-            list2(base2[key4], extension2[key4]);
+            list2(base2[key5], extension2[key5]);
             break;
           }
           case "handlers": {
-            map(base2[key4], extension2[key4]);
+            map(base2[key5], extension2[key5]);
             break;
           }
           default: {
-            base2.options[key4] = extension2[key4];
+            base2.options[key5] = extension2[key5];
           }
         }
       }
@@ -8768,18 +8768,18 @@
      *   The current processor when setting, the value at `key` when getting, or
      *   the entire dataset when getting without key.
      */
-    data(key4, value) {
-      if (typeof key4 === "string") {
+    data(key5, value) {
+      if (typeof key5 === "string") {
         if (arguments.length === 2) {
           assertUnfrozen("data", this.frozen);
-          this.namespace[key4] = value;
+          this.namespace[key5] = value;
           return this;
         }
-        return own5.call(this.namespace, key4) && this.namespace[key4] || void 0;
+        return own5.call(this.namespace, key5) && this.namespace[key5] || void 0;
       }
-      if (key4) {
+      if (key5) {
         assertUnfrozen("data", this.frozen);
-        this.namespace = key4;
+        this.namespace = key5;
         return this;
       }
       return this.namespace;
@@ -9309,27 +9309,27 @@
   }
   OrderedMap.prototype = {
     constructor: OrderedMap,
-    find: function(key4) {
+    find: function(key5) {
       for (var i = 0; i < this.content.length; i += 2)
-        if (this.content[i] === key4) return i;
+        if (this.content[i] === key5) return i;
       return -1;
     },
     // :: (string) → ?any
     // Retrieve the value stored under `key`, or return undefined when
     // no such key exists.
-    get: function(key4) {
-      var found2 = this.find(key4);
+    get: function(key5) {
+      var found2 = this.find(key5);
       return found2 == -1 ? void 0 : this.content[found2 + 1];
     },
     // :: (string, any, ?string) → OrderedMap
     // Create a new map by replacing the value of `key` with a new
     // value, or adding a binding to the end of the map. If `newKey` is
     // given, the key of the binding will be replaced with that key.
-    update: function(key4, value, newKey) {
-      var self = newKey && newKey != key4 ? this.remove(newKey) : this;
-      var found2 = self.find(key4), content4 = self.content.slice();
+    update: function(key5, value, newKey) {
+      var self = newKey && newKey != key5 ? this.remove(newKey) : this;
+      var found2 = self.find(key5), content4 = self.content.slice();
       if (found2 == -1) {
-        content4.push(newKey || key4, value);
+        content4.push(newKey || key5, value);
       } else {
         content4[found2 + 1] = value;
         if (newKey) content4[found2] = newKey;
@@ -9338,8 +9338,8 @@
     },
     // :: (string) → OrderedMap
     // Return a map with the given key removed, if it existed.
-    remove: function(key4) {
-      var found2 = this.find(key4);
+    remove: function(key5) {
+      var found2 = this.find(key5);
       if (found2 == -1) return this;
       var content4 = this.content.slice();
       content4.splice(found2, 2);
@@ -9347,23 +9347,23 @@
     },
     // :: (string, any) → OrderedMap
     // Add a new key to the start of the map.
-    addToStart: function(key4, value) {
-      return new OrderedMap([key4, value].concat(this.remove(key4).content));
+    addToStart: function(key5, value) {
+      return new OrderedMap([key5, value].concat(this.remove(key5).content));
     },
     // :: (string, any) → OrderedMap
     // Add a new key to the end of the map.
-    addToEnd: function(key4, value) {
-      var content4 = this.remove(key4).content.slice();
-      content4.push(key4, value);
+    addToEnd: function(key5, value) {
+      var content4 = this.remove(key5).content.slice();
+      content4.push(key5, value);
       return new OrderedMap(content4);
     },
     // :: (string, string, any) → OrderedMap
     // Add a key after the given key. If `place` is not found, the new
     // key is added to the end.
-    addBefore: function(place, key4, value) {
-      var without = this.remove(key4), content4 = without.content.slice();
+    addBefore: function(place, key5, value) {
+      var without = this.remove(key5), content4 = without.content.slice();
       var found2 = without.find(place);
-      content4.splice(found2 == -1 ? content4.length : found2, 0, key4, value);
+      content4.splice(found2 == -1 ? content4.length : found2, 0, key5, value);
       return new OrderedMap(content4);
     },
     // :: ((key: string, value: any))
@@ -9403,8 +9403,8 @@
     // Turn ordered map into a plain object.
     toObject: function() {
       var result = {};
-      this.forEach(function(key4, value) {
-        result[key4] = value;
+      this.forEach(function(key5, value) {
+        result[key5] = value;
       });
       return result;
     },
@@ -15123,15 +15123,15 @@
     Store a metadata property in this transaction, keyed either by
     name or by plugin.
     */
-    setMeta(key4, value) {
-      this.meta[typeof key4 == "string" ? key4 : key4.key] = value;
+    setMeta(key5, value) {
+      this.meta[typeof key5 == "string" ? key5 : key5.key] = value;
       return this;
     }
     /**
     Retrieve a metadata property for a given name or plugin.
     */
-    getMeta(key4) {
-      return this.meta[typeof key4 == "string" ? key4 : key4.key];
+    getMeta(key5) {
+      return this.meta[typeof key5 == "string" ? key5 : key5.key];
     }
     /**
     Returns true if this transaction doesn't contain any metadata,
@@ -16001,8 +16001,8 @@
     "Ctrl-a": selectTextblockStart,
     "Ctrl-e": selectTextblockEnd
   };
-  for (let key4 in pcBaseKeymap)
-    macBaseKeymap[key4] = pcBaseKeymap[key4];
+  for (let key5 in pcBaseKeymap)
+    macBaseKeymap[key5] = pcBaseKeymap[key5];
   var mac = typeof navigator != "undefined" ? /Mac|iP(hone|[oa]d)/.test(navigator.platform) : typeof os != "undefined" && os.platform ? os.platform() == "darwin" : false;
   var baseKeymap = mac ? macBaseKeymap : pcBaseKeymap;
 
@@ -17062,11 +17062,11 @@
   var selectionCollapsed = function(domSel) {
     return domSel.focusNode && isEquivalentPosition(domSel.focusNode, domSel.focusOffset, domSel.anchorNode, domSel.anchorOffset);
   };
-  function keyEvent(keyCode, key4) {
+  function keyEvent(keyCode, key5) {
     let event = document.createEvent("Event");
     event.initEvent("keydown", true, true);
     event.keyCode = keyCode;
-    event.key = event.code = key4;
+    event.key = event.code = key5;
     return event;
   }
   function deepActiveElement(doc5) {
@@ -22442,8 +22442,8 @@
       const remark = ctx.get(remarkCtx);
       const processor = ctx.get(remarkPluginsCtx).reduce((acc, plug) => acc.use(plug.plugin, plug.options), remark);
       ctx.set(remarkCtx, processor);
-      const nodes = Object.fromEntries(ctx.get(nodesCtx).map(([key4, x]) => [key4, extendPriority(x)]));
-      const marks2 = Object.fromEntries(ctx.get(marksCtx).map(([key4, x]) => [key4, extendPriority(x)]));
+      const nodes = Object.fromEntries(ctx.get(nodesCtx).map(([key5, x]) => [key5, extendPriority(x)]));
+      const marks2 = Object.fromEntries(ctx.get(marksCtx).map(([key5, x]) => [key5, extendPriority(x)]));
       const schema5 = new Schema({
         nodes,
         marks: marks2
@@ -22516,8 +22516,8 @@
       return command3(view2.state, view2.dispatch, view2);
     }
   };
-  function createCmdKey(key4 = "cmdKey") {
-    return createSlice((() => () => false), key4);
+  function createCmdKey(key5 = "cmdKey") {
+    return createSlice((() => () => false), key5);
   }
   var commandsCtx = createSlice(new CommandManager(), "commands");
   var commandsTimerCtx = createSlice([SchemaReady], "commandsTimer");
@@ -22554,10 +22554,10 @@
       };
       this.addObjectKeymap = (keymaps) => {
         const remove2 = [];
-        Object.entries(keymaps).forEach(([key4, command3]) => {
+        Object.entries(keymaps).forEach(([key5, command3]) => {
           if (typeof command3 === "function") {
             const keymapItem = {
-              key: key4,
+              key: key5,
               onRun: () => command3
             };
             this.#keymap.push(keymapItem);
@@ -22584,7 +22584,7 @@
         this.#keymap.forEach((item) => {
           keymap6[item.key] = [...keymap6[item.key] || [], item];
         });
-        return Object.fromEntries(Object.entries(keymap6).map(([key4, items]) => {
+        return Object.fromEntries(Object.entries(keymap6).map(([key5, items]) => {
           const sortedItems = items.sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50));
           const command3 = (state, dispatch, view2) => {
             const ctx = this.#ctx;
@@ -22592,7 +22592,7 @@
             const commands4 = sortedItems.map((item) => item.onRun(ctx));
             return chainCommands(...commands4)(state, dispatch, view2);
           };
-          return [key4, command3];
+          return [key5, command3];
         }));
       };
     }
@@ -22742,7 +22742,7 @@
     root2.appendChild(container);
     ctx.set(rootDOMCtx, container);
     const attrs = ctx.get(rootAttrsCtx);
-    Object.entries(attrs).forEach(([key4, value]) => container.setAttribute(key4, value));
+    Object.entries(attrs).forEach(([key5, value]) => container.setAttribute(key5, value));
     return container;
   }
   function prepareViewDom(dom) {
@@ -22866,11 +22866,11 @@
         this.#onStatusChange(status);
       };
       this.#loadPluginInStore = (store) => {
-        return [...store.entries()].map(async ([key4, loader2]) => {
+        return [...store.entries()].map(async ([key5, loader2]) => {
           const { ctx, handler: handler2 } = loader2;
           if (!handler2) return;
           const cleanup = await handler2();
-          store.set(key4, {
+          store.set(key5, {
             ctx,
             handler: handler2,
             cleanup
@@ -23022,14 +23022,14 @@
     next[idx] = entry;
     return next;
   }
-  function $command(key4, cmd2) {
-    const cmdKey = createCmdKey(key4);
+  function $command(key5, cmd2) {
+    const cmdKey = createCmdKey(key5);
     const plugin = (ctx) => async () => {
       plugin.key = cmdKey;
       await ctx.wait(CommandsReady);
       const command3 = cmd2(ctx);
       ctx.get(commandsCtx).create(cmdKey, command3);
-      plugin.run = (payload) => ctx.get(commandsCtx).call(key4, payload);
+      plugin.run = (payload) => ctx.get(commandsCtx).call(key5, payload);
       return () => {
         ctx.get(commandsCtx).remove(cmdKey);
       };
@@ -23182,16 +23182,16 @@
     return result;
   }
   function $useKeymap(name2, userKeymap) {
-    const keymapDef = $ctx(Object.fromEntries(Object.entries(userKeymap).map(([key4, { shortcuts: shortcuts2, priority }]) => {
-      return [key4, {
+    const keymapDef = $ctx(Object.fromEntries(Object.entries(userKeymap).map(([key5, { shortcuts: shortcuts2, priority }]) => {
+      return [key5, {
         shortcuts: shortcuts2,
         priority
       }];
     })), `${name2}Keymap`);
     const shortcuts = $shortcut((ctx) => {
       const keys2 = ctx.get(keymapDef.key);
-      const keymapTuple = Object.entries(userKeymap).flatMap(([key4, { command: command3 }]) => {
-        const target = keys2[key4];
+      const keymapTuple = Object.entries(userKeymap).flatMap(([key5, { command: command3 }]) => {
+        const target = keys2[key5];
         const targetKeys = [target.shortcuts].flat();
         const priority = target.priority;
         return targetKeys.map((targetKey) => [targetKey, {
@@ -25506,21 +25506,21 @@
   var addToCache;
   if (typeof WeakMap != "undefined") {
     let cache = /* @__PURE__ */ new WeakMap();
-    readFromCache = (key4) => cache.get(key4);
-    addToCache = (key4, value) => {
-      cache.set(key4, value);
+    readFromCache = (key5) => cache.get(key5);
+    addToCache = (key5, value) => {
+      cache.set(key5, value);
       return value;
     };
   } else {
     const cache = [];
     const cacheSize = 10;
     let cachePos = 0;
-    readFromCache = (key4) => {
-      for (let i = 0; i < cache.length; i += 2) if (cache[i] == key4) return cache[i + 1];
+    readFromCache = (key5) => {
+      for (let i = 0; i < cache.length; i += 2) if (cache[i] == key5) return cache[i + 1];
     };
-    addToCache = (key4, value) => {
+    addToCache = (key5, value) => {
       if (cachePos == cacheSize) cachePos = 0;
-      cache[cachePos++] = key4;
+      cache[cachePos++] = key5;
       return cache[cachePos++] = value;
     };
   }
@@ -31305,9 +31305,9 @@
         return html4;
       }
     }));
-    const key4 = new PluginKey("MILKDOWN_CLIPBOARD");
+    const key5 = new PluginKey("MILKDOWN_CLIPBOARD");
     return new Plugin({
-      key: key4,
+      key: key5,
       props: {
         handlePaste: (view2, event, preProcessedSlice) => {
           const parser3 = ctx.get(parserCtx);
@@ -44288,12 +44288,12 @@
         punctuation: /[()\[\]']/
       };
       function SortedBNF(grammar) {
-        for (var key4 in grammar) {
-          grammar[key4] = grammar[key4].replace(/<[\w\s]+>/g, function(key5) {
-            return "(?:" + grammar[key5].trim() + ")";
+        for (var key5 in grammar) {
+          grammar[key5] = grammar[key5].replace(/<[\w\s]+>/g, function(key6) {
+            return "(?:" + grammar[key6].trim() + ")";
           });
         }
-        return grammar[key4];
+        return grammar[key5];
       }
     })(Prism2);
   }
@@ -46978,8 +46978,8 @@
         "builtin",
         "operator",
         "punctuation"
-      ].reduce(function(accum, key4) {
-        accum[key4] = pascaligo2[key4];
+      ].reduce(function(accum, key5) {
+        accum[key5] = pascaligo2[key5];
         return accum;
       }, {});
       pascaligo2["class-name"].forEach(function(p) {
@@ -51671,10 +51671,10 @@
   function toml(Prism2) {
     ;
     (function(Prism3) {
-      var key4 = /(?:[\w-]+|'[^'\n\r]*'|"(?:\\.|[^\\"\r\n])*")/.source;
+      var key5 = /(?:[\w-]+|'[^'\n\r]*'|"(?:\\.|[^\\"\r\n])*")/.source;
       function insertKey(pattern) {
         return pattern.replace(/__/g, function() {
-          return key4;
+          return key5;
         });
       }
       Prism3.languages.toml = {
@@ -52488,9 +52488,9 @@
         operator: /\.{3}|[=:?<>-]/,
         punctuation: /[(){}[\].,;]/
       };
-      for (var key4 in Prism3.languages["web-idl"]) {
-        if (key4 !== "class-name") {
-          typeInside[key4] = Prism3.languages["web-idl"][key4];
+      for (var key5 in Prism3.languages["web-idl"]) {
+        if (key5 !== "class-name") {
+          typeInside[key5] = Prism3.languages["web-idl"][key5];
         }
       }
       Prism3.languages["webidl"] = Prism3.languages["web-idl"];
@@ -53393,9 +53393,9 @@
     }
   };
   DefinedInfo.prototype.defined = true;
-  function mark(values, key4, value) {
+  function mark(values, key5, value) {
     if (value) {
-      values[key4] = value;
+      values[key5] = value;
     }
   }
 
@@ -54586,8 +54586,8 @@
         if (isChild(properties2)) {
           children.unshift(properties2);
         } else {
-          for (const [key4, value] of Object.entries(properties2)) {
-            addProperty(schema5, node2.properties, key4, value);
+          for (const [key5, value] of Object.entries(properties2)) {
+            addProperty(schema5, node2.properties, key5, value);
           }
         }
       }
@@ -54612,8 +54612,8 @@
       value
     );
     const keys2 = Object.keys(value);
-    for (const key4 of keys2) {
-      const value2 = record[key4];
+    for (const key5 of keys2) {
+      const value2 = record[key5];
       if (value2 && typeof value2 === "object") {
         if (!Array.isArray(value2)) return true;
         const list5 = (
@@ -54632,9 +54632,9 @@
     }
     return false;
   }
-  function addProperty(schema5, properties2, key4, value) {
+  function addProperty(schema5, properties2, key5, value) {
     if (value === null || value === void 0) return;
-    const info = find(schema5, key4);
+    const info = find(schema5, key5);
     let result;
     if (typeof value === "number") {
       if (Number.isNaN(value)) return;
@@ -54706,8 +54706,8 @@
   }
   function style(styles2) {
     const result = [];
-    for (const [key4, value] of Object.entries(styles2)) {
-      result.push([key4, value].join(": "));
+    for (const [key5, value] of Object.entries(styles2)) {
+      result.push([key5, value].join(": "));
     }
     return result.join("; ");
   }
@@ -55237,9 +55237,9 @@
             clone = /** @type {Record<string, any>} */
             {};
             visited[id3] = clone;
-            for (var key4 in o) {
-              if (o.hasOwnProperty(key4)) {
-                clone[key4] = deepClone(o[key4], visited);
+            for (var key5 in o) {
+              if (o.hasOwnProperty(key5)) {
+                clone[key5] = deepClone(o[key5], visited);
               }
             }
             return (
@@ -55313,8 +55313,8 @@
        */
       extend: function(id3, redef) {
         var lang = _.util.clone(_.languages[id3]);
-        for (var key4 in redef) {
-          lang[key4] = redef[key4];
+        for (var key5 in redef) {
+          lang[key5] = redef[key5];
         }
         return lang;
       },
@@ -55414,9 +55414,9 @@
         }
         var old = root2[inside];
         root2[inside] = ret;
-        _.languages.DFS(_.languages, function(key4, value) {
-          if (value === old && key4 != inside) {
-            this[key4] = ret;
+        _.languages.DFS(_.languages, function(key5, value) {
+          if (value === old && key5 != inside) {
+            this[key5] = ret;
           }
         });
         return ret;
@@ -55775,14 +55775,14 @@
     } else {
       map5 = language2;
     }
-    let key4;
-    for (key4 in map5) {
-      if (Object.hasOwn(map5, key4)) {
-        const value = map5[key4];
+    let key5;
+    for (key5 in map5) {
+      if (Object.hasOwn(map5, key5)) {
+        const value = map5[key5];
         const list5 = typeof value === "string" ? [value] : value;
         let index2 = -1;
         while (++index2 < list5.length) {
-          languages[list5[index2]] = languages[key4];
+          languages[list5[index2]] = languages[key5];
         }
       }
     }
@@ -55847,10 +55847,10 @@
     return tokens;
   }
   function attributes(record) {
-    let key4;
-    for (key4 in record) {
-      if (Object.hasOwn(record, key4)) {
-        record[key4] = parseEntities(record[key4]);
+    let key5;
+    for (key5 in record) {
+      if (Object.hasOwn(record, key5)) {
+        record[key5] = parseEntities(record[key5]);
       }
     }
     return record;
@@ -57477,10 +57477,10 @@
   };
   var cssStyleToString = function cssStyleToString2(style2) {
     var styles2 = "";
-    for (var key4 of Object.keys(style2)) {
-      var value = style2[key4];
+    for (var key5 of Object.keys(style2)) {
+      var value = style2[key5];
       if (value !== void 0) {
-        styles2 += hyphenate(key4) + ":" + value + ";";
+        styles2 += hyphenate(key5) + ":" + value + ";";
       }
     }
     return styles2;
@@ -60096,8 +60096,8 @@
       var metrics = fontMetricsBySizeIndex[sizeIndex] = {
         cssEmPerMu: sigmasAndXis.quad[sizeIndex] / 18
       };
-      for (var key4 of Object.keys(sigmasAndXis)) {
-        metrics[key4] = sigmasAndXis[key4][sizeIndex];
+      for (var key5 of Object.keys(sigmasAndXis)) {
+        metrics[key5] = sigmasAndXis[key5][sizeIndex];
       }
     }
     return fontMetricsBySizeIndex[sizeIndex];
@@ -61145,8 +61145,8 @@
         return false;
       }
     }
-    for (var key4 of Object.keys(prev.style)) {
-      if (prev.style[key4] !== next.style[key4]) {
+    for (var key5 of Object.keys(prev.style)) {
+      if (prev.style[key5] !== next.style[key5]) {
         return false;
       }
     }
@@ -66459,9 +66459,9 @@
             if (firstEquals < 0) {
               throw new ParseError("\\htmlData key/value '" + item + "' missing equals sign");
             }
-            var key4 = item.slice(0, firstEquals);
+            var key5 = item.slice(0, firstEquals);
             var _value = item.slice(firstEquals + 1);
-            attributes2["data-" + key4.trim()] = _value;
+            attributes2["data-" + key5.trim()] = _value;
           }
           trustContext = {
             command: "\\htmlData",
@@ -68332,11 +68332,11 @@
         throw new ParseError("Unbalanced namespace destruction: attempt to pop global namespace; please report this as a bug");
       }
       var undefs = this.undefStack.pop();
-      for (var key4 of Object.keys(undefs)) {
-        if (undefs[key4] === void 0) {
-          delete this.current[key4];
+      for (var key5 of Object.keys(undefs)) {
+        if (undefs[key5] === void 0) {
+          delete this.current[key5];
         } else {
-          this.current[key4] = undefs[key4];
+          this.current[key5] = undefs[key5];
         }
       }
     }
@@ -71148,11 +71148,11 @@
             hidden = "";
             return;
           }
-          const key4 = env.epoch() + ":" + next.from + ":" + next.query;
-          if (key4 === hidden) return;
-          if (key4 === last2) return;
+          const key5 = env.epoch() + ":" + next.from + ":" + next.query;
+          if (key5 === hidden) return;
+          if (key5 === last2) return;
           trigger = next;
-          last2 = key4;
+          last2 = key5;
           env.lookup(next.query, ++request);
         }, destroy() {
           panel.remove();
@@ -73549,7 +73549,7 @@
         if (effect.is(Compartment.reconfigure)) {
           if (conf) {
             compartments = /* @__PURE__ */ new Map();
-            conf.compartments.forEach((val, key4) => compartments.set(key4, val));
+            conf.compartments.forEach((val, key5) => compartments.set(key5, val));
             conf = null;
           }
           compartments.set(effect.value.compartment, effect.value.extension);
@@ -73838,19 +73838,19 @@
   function combineConfig(configs, defaults, combine = {}) {
     let result = {};
     for (let config2 of configs)
-      for (let key4 of Object.keys(config2)) {
-        let value = config2[key4], current = result[key4];
+      for (let key5 of Object.keys(config2)) {
+        let value = config2[key5], current = result[key5];
         if (current === void 0)
-          result[key4] = value;
+          result[key5] = value;
         else if (current === value || value === void 0) ;
-        else if (Object.hasOwnProperty.call(combine, key4))
-          result[key4] = combine[key4](current, value);
+        else if (Object.hasOwnProperty.call(combine, key5))
+          result[key5] = combine[key5](current, value);
         else
-          throw new Error("Config merge conflict for field " + key4);
+          throw new Error("Config merge conflict for field " + key5);
       }
-    for (let key4 in defaults)
-      if (result[key4] === void 0)
-        result[key4] = defaults[key4];
+    for (let key5 in defaults)
+      if (result[key5] === void 0)
+        result[key5] = defaults[key5];
     return result;
   }
   var RangeValue = class {
@@ -74878,8 +74878,8 @@
     let keysA = Object.keys(a), keysB = Object.keys(b);
     if (keysA.length - 0 != keysB.length - 0)
       return false;
-    for (let key4 of keysA) {
-      if (key4 != ignore2 && (keysB.indexOf(key4) == -1 || a[key4] !== b[key4]))
+    for (let key5 of keysA) {
+      if (key5 != ignore2 && (keysB.indexOf(key5) == -1 || a[key5] !== b[key5]))
         return false;
     }
     return true;
@@ -79063,7 +79063,7 @@
         this.view.observer.delayAndroidKey(event.key, event.keyCode);
         return true;
       }
-      if (browser.ios && !event.synthetic && !event.altKey && !event.metaKey && (PendingKeys.some((key4) => key4.keyCode == event.keyCode) && !event.ctrlKey || EmacsyPendingKeys.indexOf(event.key) > -1 && event.ctrlKey)) {
+      if (browser.ios && !event.synthetic && !event.altKey && !event.metaKey && (PendingKeys.some((key5) => key5.keyCode == event.keyCode) && !event.ctrlKey || EmacsyPendingKeys.indexOf(event.key) > -1 && event.ctrlKey)) {
         let mods = { ctrlKey: event.ctrlKey, altKey: event.altKey, metaKey: event.metaKey, shiftKey: event.shiftKey };
         if (mods.shiftKey && browser.ios && !/^(off|none)$/.test(this.view.contentDOM.autocapitalize) && iosVirtualKeyboardOpen(this.view.win))
           mods.shiftKey = false;
@@ -79079,13 +79079,13 @@
       return false;
     }
     flushIOSKey(change) {
-      let key4 = this.pendingIOSKey;
-      if (!key4 || this.view.observer.pendingRecords().length)
+      let key5 = this.pendingIOSKey;
+      if (!key5 || this.view.observer.pendingRecords().length)
         return false;
-      if (key4.key == "Enter" && change && change.from < change.to && /^\S+$/.test(change.insert.toString()))
+      if (key5.key == "Enter" && change && change.from < change.to && /^\S+$/.test(change.insert.toString()))
         return false;
       this.pendingIOSKey = void 0;
-      return dispatchKey2(this.view.contentDOM, key4.key, key4.keyCode, key4.mods);
+      return dispatchKey2(this.view.contentDOM, key5.key, key5.keyCode, key5.mods);
     }
     ignoreDuringComposition(event) {
       if (!/^key/.test(event.type) || event.synthetic)
@@ -79720,7 +79720,7 @@
       }
     }
     let pending;
-    if (browser.chrome && browser.android && (pending = PendingKeys.find((key4) => key4.inputType == event.inputType))) {
+    if (browser.chrome && browser.android && (pending = PendingKeys.find((key5) => key5.inputType == event.inputType))) {
       view2.observer.delayAndroidKey(pending.key, pending.keyCode);
       if (pending.key == "Backspace" || pending.key == "Delete") {
         let startViewHeight = ((_b = window.visualViewport) === null || _b === void 0 ? void 0 : _b.height) || 0;
@@ -81657,25 +81657,25 @@
     // from handling DOM changes for a moment when such a key is
     // detected (via beforeinput or keydown), and then tries to flush
     // them or, if that has no effect, dispatches the given key.
-    delayAndroidKey(key4, keyCode) {
+    delayAndroidKey(key5, keyCode) {
       var _a2;
       if (!this.delayedAndroidKey) {
         let flush = () => {
-          let key5 = this.delayedAndroidKey;
-          if (key5) {
+          let key6 = this.delayedAndroidKey;
+          if (key6) {
             this.clearDelayedAndroidKey();
-            this.view.inputState.lastKeyCode = key5.keyCode;
+            this.view.inputState.lastKeyCode = key6.keyCode;
             this.view.inputState.lastKeyTime = Date.now();
             let flushed = this.flush();
-            if (!flushed && key5.force)
-              dispatchKey2(this.dom, key5.key, key5.keyCode);
+            if (!flushed && key6.force)
+              dispatchKey2(this.dom, key6.key, key6.keyCode);
           }
         };
         this.flushingAndroidKey = this.view.win.requestAnimationFrame(flush);
       }
-      if (!this.delayedAndroidKey || key4 == "Enter")
+      if (!this.delayedAndroidKey || key5 == "Enter")
         this.delayedAndroidKey = {
-          key: key4,
+          key: key5,
           keyCode,
           // Only run the key handler when no changes are detected if
           // this isn't coming right after another change, in which case
@@ -83145,10 +83145,10 @@
       else if (current != is2)
         throw new Error("Key binding " + name2 + " is used both as a regular binding and as a multi-stroke prefix");
     };
-    let add = (scope, key4, command3, preventDefault, stopPropagation) => {
+    let add = (scope, key5, command3, preventDefault, stopPropagation) => {
       var _a2, _b;
       let scopeObj = bound[scope] || (bound[scope] = /* @__PURE__ */ Object.create(null));
-      let parts = key4.split(/ (?!$)/).map((k) => normalizeKeyName2(k, platform));
+      let parts = key5.split(/ (?!$)/).map((k) => normalizeKeyName2(k, platform));
       for (let i = 1; i < parts.length; i++) {
         let prefix = parts.slice(0, i).join(" ");
         checkPrefix(prefix, true);
@@ -83188,8 +83188,8 @@
           if (!scopeObj._any)
             scopeObj._any = { preventDefault: false, stopPropagation: false, run: [] };
           let { any } = b;
-          for (let key4 in scopeObj)
-            scopeObj[key4].run.push((view2) => any(view2, currentKeyEvent));
+          for (let key5 in scopeObj)
+            scopeObj[key5].run.push((view2) => any(view2, currentKeyEvent));
         }
       let name2 = b[platform] || b.key;
       if (!name2)
@@ -86906,11 +86906,11 @@
     }
     if (!tags$1.length)
       return 0;
-    let name2 = tagStr.replace(/ /g, "_"), key4 = name2 + " " + tags$1.map((t2) => t2.id);
-    let known = byTag[key4];
+    let name2 = tagStr.replace(/ /g, "_"), key5 = name2 + " " + tags$1.map((t2) => t2.id);
+    let known = byTag[key5];
     if (known)
       return known.id;
-    let type = byTag[key4] = NodeType3.define({
+    let type = byTag[key5] = NodeType3.define({
       id: typeArray.length,
       name: name2,
       props: [styleTags({ [name2]: tags$1 })]
@@ -88195,10 +88195,12 @@
     let presenting = false, presentSections = [], presentIndex = 0, presentTarget = 0, presentSaved = null;
     let presentSettleTimer = 0, presentCursorTimer = 0, presentResizeTimer = 0, presentScrollFrame = 0;
     let presentLaser = true, presentMode2 = "page", presentWheelAt = 0, presentActivityTick = 0;
+    let presentIdle = false, presentEdgePrev = false, presentEdgeNext = false;
     let presentLaserDot = null, presentTrail = null, presentTrailCtx = null, presentTrailFrame = 0;
-    let presentPointer = null, presentLastPush = 0, presentPulse = null, presentTrailPoints = [];
-    const presentMoveEvent = "onpointerrawupdate" in window ? "pointerrawupdate" : "mousemove";
-    const key4 = new PluginKey("nextnotesTools");
+    let presentTrailRatio = 1, presentTrailDirty = null;
+    let presentPointer = null, presentPulse = null, presentTrailPoints = [];
+    const presentMoveEvent = "pointermove";
+    const key5 = new PluginKey("nextnotesTools");
     const editable2 = () => env.canEdit() && !env.busy() && !presenting;
     const notify = (text6) => env.bridge()?.notice(text6);
     function topBlock(pos) {
@@ -88322,10 +88324,11 @@
       document.body.classList.toggle("presenting", presenting);
       document.body.classList.toggle("present-laser", presenting && presentLaser);
     }
-    const TRAIL_SIZE = 440, TRAIL_MS = 500, TRAIL_REACH = 180;
+    const TRAIL_SIZE = 440, TRAIL_MS = 480, TRAIL_REACH = 180;
     function presentSizeLaser() {
       if (!presentTrail) return;
-      const ratio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      const ratio = Math.max(1, window.devicePixelRatio || 1);
+      presentTrailRatio = ratio;
       presentTrail.style.width = TRAIL_SIZE + "px";
       presentTrail.style.height = TRAIL_SIZE + "px";
       presentTrail.width = Math.round(TRAIL_SIZE * ratio);
@@ -88359,8 +88362,8 @@
     function presentClearTrail() {
       presentTrailPoints = [];
       presentPointer = null;
-      presentLastPush = 0;
       presentPulse = null;
+      presentTrailDirty = null;
       if (presentTrailFrame) {
         cancelAnimationFrame(presentTrailFrame);
         presentTrailFrame = 0;
@@ -88377,24 +88380,36 @@
     function presentPaintTrail() {
       presentTrailFrame = 0;
       if (!presenting || !presentLaser || !presentTrailCtx || !presentPointer) return;
-      const now = performance.now(), ctx = presentTrailCtx, pointer = presentPointer;
-      presentTrailPoints = presentTrailPoints.filter((point3) => now - point3.t < TRAIL_MS);
+      const now = performance.now(), ctx = presentTrailCtx, pointer = presentPointer, ratio = presentTrailRatio;
+      let kept = 0;
+      for (const point3 of presentTrailPoints) if (now - point3.t < TRAIL_MS) presentTrailPoints[kept++] = point3;
+      presentTrailPoints.length = kept;
       const points = presentTrailPoints;
-      const originX = pointer.x - TRAIL_SIZE / 2, originY = pointer.y - TRAIL_SIZE / 2;
+      const originX = Math.round((pointer.x - TRAIL_SIZE / 2) * ratio) / ratio;
+      const originY = Math.round((pointer.y - TRAIL_SIZE / 2) * ratio) / ratio;
+      presentLaserDot.style.opacity = 1;
+      presentLaserDot.style.transform = "translate3d(" + pointer.x + "px," + pointer.y + "px,0)";
       presentTrail.style.transform = "translate3d(" + originX + "px," + originY + "px,0)";
-      ctx.clearRect(0, 0, TRAIL_SIZE, TRAIL_SIZE);
-      let stale = 0;
+      if (presentTrailDirty) {
+        ctx.clearRect(presentTrailDirty.x, presentTrailDirty.y, presentTrailDirty.w, presentTrailDirty.h);
+        presentTrailDirty = null;
+      }
+      let stale = 0, first = 0, last2 = 0;
       if (points.length > 1) {
         const head = points[points.length - 1];
-        let first = 0;
         while (first < points.length - 2 && Math.hypot(points[first + 1].x - pointer.x, points[first + 1].y - pointer.y) > TRAIL_REACH) first++;
         const tail = points[first];
         stale = Math.max(0, Math.min(1, (TRAIL_MS - (now - head.t)) / 420));
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
+        last2 = points.length - 1;
         ctx.beginPath();
         ctx.moveTo(tail.x - originX, tail.y - originY);
-        for (let at = first + 1; at < points.length; at++) ctx.lineTo(points[at].x - originX, points[at].y - originY);
+        for (let at = first + 1; at < last2; at++) {
+          const point3 = points[at], next = points[at + 1];
+          ctx.quadraticCurveTo(point3.x - originX, point3.y - originY, (point3.x + next.x) / 2 - originX, (point3.y + next.y) / 2 - originY);
+        }
+        ctx.lineTo(head.x - originX, head.y - originY);
         ctx.globalAlpha = stale;
         ctx.strokeStyle = presentLaserFade(tail.x - originX, tail.y - originY, head.x - originX, head.y - originY, 0.18);
         ctx.lineWidth = 18;
@@ -88407,29 +88422,45 @@
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const grow = (x, y, pad2) => {
+        if (x - pad2 < minX) minX = x - pad2;
+        if (x + pad2 > maxX) maxX = x + pad2;
+        if (y - pad2 < minY) minY = y - pad2;
+        if (y + pad2 > maxY) maxY = y + pad2;
+      };
+      if (points.length > 1) for (let at = first; at <= last2; at++) grow(points[at].x, points[at].y, 12);
       if (presentPulse) {
         const progress = (now - presentPulse.t) / 340;
         if (progress < 1) {
+          const radius = 6 + 26 * progress;
           ctx.beginPath();
-          ctx.arc(presentPulse.x - originX, presentPulse.y - originY, 6 + 26 * progress, 0, Math.PI * 2);
+          ctx.arc(presentPulse.x - originX, presentPulse.y - originY, radius, 0, Math.PI * 2);
           ctx.strokeStyle = "rgba(255,96,84," + (0.55 * (1 - progress)).toFixed(3) + ")";
           ctx.lineWidth = 2.6 * (1 - progress) + 0.6;
           ctx.stroke();
+          grow(presentPulse.x, presentPulse.y, radius + 4);
         } else presentPulse = null;
+      }
+      if (minX <= maxX) {
+        const x0 = Math.max(0, minX - originX), y0 = Math.max(0, minY - originY);
+        presentTrailDirty = {
+          x: x0,
+          y: y0,
+          w: Math.min(TRAIL_SIZE, maxX - originX) - x0,
+          h: Math.min(TRAIL_SIZE, maxY - originY) - y0
+        };
       }
       if (points.length && stale > 0 || presentPulse) presentTrailFrame = requestAnimationFrame(presentPaintTrail);
     }
-    function presentMoveLaser(event) {
+    function presentMoveLaser(x, y) {
       if (!presentLaser || !presentLaserDot) return;
-      const now = performance.now(), x = event.clientX, y = event.clientY;
+      const now = performance.now();
       presentPointer = { x, y };
-      presentLaserDot.style.opacity = 1;
-      presentLaserDot.style.transform = "translate3d(" + x + "px," + y + "px,0)";
       const last2 = presentTrailPoints[presentTrailPoints.length - 1];
-      if (!last2 || now - presentLastPush >= 6 || Math.hypot(x - last2.x, y - last2.y) > 3) {
+      if (!last2 || Math.hypot(x - last2.x, y - last2.y) >= 2) {
         presentTrailPoints.push({ x, y, t: now });
-        presentLastPush = now;
-        if (presentTrailPoints.length > 160) presentTrailPoints.splice(0, presentTrailPoints.length - 160);
+        if (presentTrailPoints.length > 200) presentTrailPoints.splice(0, presentTrailPoints.length - 200);
       }
       if (!presentTrailFrame) presentTrailFrame = requestAnimationFrame(presentPaintTrail);
     }
@@ -88475,21 +88506,33 @@
       if (event.clientX <= window.innerWidth * 0.22) presentPrev();
       else presentNext();
     }
+    function presentSetBodyState(name2, flag, current) {
+      if (current === flag) return current;
+      document.body.classList.toggle(name2, flag);
+      return flag;
+    }
     function presentOnMousemove(event) {
       if (!presenting) return;
       const x = event && typeof event.clientX === "number" ? event.clientX : -1;
-      if (x >= 0) {
-        presentMoveLaser(event);
-        const now = performance.now();
-        if (now - presentActivityTick < 40) return;
-        presentActivityTick = now;
+      if (x < 0) return;
+      const now = performance.now();
+      const samples = typeof event.getCoalescedEvents === "function" ? event.getCoalescedEvents() : null;
+      if (samples && samples.length) {
+        for (const sample of samples) presentMoveLaser(sample.clientX, sample.clientY);
+      } else presentMoveLaser(x, event.clientY);
+      if (now - presentActivityTick < 120) return;
+      presentActivityTick = now;
+      presentEdgePrev = presentSetBodyState("present-edge-prev", x < window.innerWidth * 0.1, presentEdgePrev);
+      presentEdgeNext = presentSetBodyState("present-edge-next", x > window.innerWidth * 0.9, presentEdgeNext);
+      if (presentIdle) {
+        presentIdle = false;
+        document.body.classList.remove("present-idle");
       }
-      document.body.classList.toggle("present-edge-prev", x >= 0 && x < window.innerWidth * 0.1);
-      document.body.classList.toggle("present-edge-next", x >= 0 && x > window.innerWidth * 0.9);
-      document.body.classList.remove("present-idle");
       clearTimeout(presentCursorTimer);
       presentCursorTimer = setTimeout(() => {
-        if (presenting) document.body.classList.add("present-idle");
+        if (!presenting) return;
+        presentIdle = true;
+        document.body.classList.add("present-idle");
       }, 1800);
     }
     function presentOnMouseleave() {
@@ -88551,8 +88594,7 @@
       presentTarget = 0;
       document.removeEventListener("keydown", presentKey, true);
       document.removeEventListener("click", presentClick, true);
-      document.removeEventListener("mousemove", presentOnMousemove, true);
-      document.removeEventListener("pointerrawupdate", presentOnMousemove, true);
+      document.removeEventListener(presentMoveEvent, presentOnMousemove, true);
       document.removeEventListener("pointerdown", presentLaserPulse, true);
       document.removeEventListener("mouseleave", presentOnMouseleave, true);
       window.removeEventListener("scroll", presentOnScroll);
@@ -88565,6 +88607,7 @@
       if (presentScrollFrame) cancelAnimationFrame(presentScrollFrame);
       presentScrollFrame = 0;
       presentRemoveLaser();
+      presentIdle = presentEdgePrev = presentEdgeNext = false;
       if (document.body) document.body.classList.remove("presenting", "present-laser", "present-idle", "present-edge-prev", "present-edge-next");
       document.documentElement.classList.remove("presenting");
     }
@@ -88582,19 +88625,18 @@
       presentEnsureLaser();
       presentWheelAt = 0;
       presentActivityTick = 0;
+      presentIdle = presentEdgePrev = presentEdgeNext = false;
       presentSections = presentBuild(Math.max(1, Math.min(6, Number(args.split) || 2)));
       presentIndex = 0;
       presentTarget = window.scrollY;
       document.addEventListener("keydown", presentKey, true);
       document.addEventListener("click", presentClick, true);
-      document.addEventListener("mousemove", presentOnMousemove, true);
-      if (presentMoveEvent !== "mousemove") document.addEventListener(presentMoveEvent, presentOnMousemove, true);
+      document.addEventListener(presentMoveEvent, presentOnMousemove, { capture: true, passive: true });
       document.addEventListener("pointerdown", presentLaserPulse, true);
       document.addEventListener("mouseleave", presentOnMouseleave, true);
       window.addEventListener("scroll", presentOnScroll, { passive: true });
       window.addEventListener("resize", presentOnResize);
       window.addEventListener("wheel", presentWheel, { passive: false });
-      presentOnMousemove();
       presentGo(args.fromCursor ? presentIndexForPos(view2.state.selection.from) : 0);
       schedule();
       return true;
@@ -88800,7 +88842,7 @@
       return false;
     }
     function refresh() {
-      if (view2 && !env.busy()) view2.dispatch(view2.state.tr.setMeta(key4, "refresh"));
+      if (view2 && !env.busy()) view2.dispatch(view2.state.tr.setMeta(key5, "refresh"));
       schedule();
     }
     function boundary(tr) {
@@ -88906,7 +88948,7 @@
       searchIndex = index2;
       const match = all2[index2];
       collapsed.clear();
-      view2.dispatch(view2.state.tr.setSelection(TextSelection.create(view2.state.doc, match.from, match.to)).setMeta(key4, "refresh").scrollIntoView());
+      view2.dispatch(view2.state.tr.setSelection(TextSelection.create(view2.state.doc, match.from, match.to)).setMeta(key5, "refresh").scrollIntoView());
       schedule();
       return true;
     }
@@ -88945,7 +88987,7 @@
     }
     function jump(pos) {
       collapsed.clear();
-      view2.dispatch(view2.state.tr.setMeta(key4, "refresh").setSelection(TextSelection.near(view2.state.doc.resolve(Math.min(view2.state.doc.content.size, pos + 1)))).scrollIntoView());
+      view2.dispatch(view2.state.tr.setMeta(key5, "refresh").setSelection(TextSelection.near(view2.state.doc.resolve(Math.min(view2.state.doc.content.size, pos + 1)))).scrollIntoView());
       view2.focus();
       schedule();
     }
@@ -89071,7 +89113,7 @@
         const b = targetBlock(args);
         if (!b) return false;
         const selection = args.extend ? TextSelection.between(view2.state.doc.resolve(Math.min(view2.state.selection.from, b.pos)), view2.state.doc.resolve(Math.max(view2.state.selection.to, b.pos + b.node.nodeSize))) : args.focus === false && b.node.isTextblock ? TextSelection.create(view2.state.doc, b.pos + 1, b.pos + b.node.nodeSize - 1) : NodeSelection.create(view2.state.doc, b.pos);
-        view2.dispatch(view2.state.tr.setSelection(selection).setMeta(key4, "block-selection"));
+        view2.dispatch(view2.state.tr.setSelection(selection).setMeta(key5, "block-selection"));
         if (args.focus !== false) view2.focus();
         return true;
       }
@@ -89246,7 +89288,7 @@
       return clone.outerHTML;
     }
     const plugin = new Plugin({
-      key: key4,
+      key: key5,
       state: { init: () => DecorationSet.empty, apply(tr, old, oldState, newState) {
         if (tr.selectionSet || tr.docChanged) suppressedSlash = null;
         trackNewParagraph(oldState, !!view2?.hasFocus());
@@ -89255,19 +89297,19 @@
           newParagraphPos = mapped.deleted || tr.getMeta("nextnotesMovedBlock") ? null : mapped.pos;
         }
         trackNewParagraph(newState, !!view2?.hasFocus());
-        if (tr.selectionSet || tr.docChanged) blockSelection = tr.getMeta(key4) === "block-selection";
+        if (tr.selectionSet || tr.docChanged) blockSelection = tr.getMeta(key5) === "block-selection";
         if (tr.docChanged) {
           collapsed = new Set(Array.from(collapsed, (p) => tr.mapping.map(p)));
           const moved = tr.getMeta("nextnotesMovedBlock");
           hover = moved && hover >= moved.from && hover < moved.to ? moved.at + hover - moved.from : tr.mapping.map(hover);
           for (const item of bookmarks.values()) item.bookmark = item.bookmark.map(tr.mapping);
         }
-        return env.busy() ? old.map(tr.mapping, tr.doc) : tr.docChanged || tr.getMeta(key4) ? decorations2(tr.doc === view2?.state.doc ? view2.state : { doc: tr.doc }) : old;
+        return env.busy() ? old.map(tr.mapping, tr.doc) : tr.docChanged || tr.getMeta(key5) ? decorations2(tr.doc === view2?.state.doc ? view2.state : { doc: tr.doc }) : old;
       } },
       props: {
         attributes: () => blockSelection ? { class: "editor-block-selection" } : {},
         decorations(state) {
-          let base2 = key4.getState(state);
+          let base2 = key5.getState(state);
           const { $from, empty: empty3 } = state.selection;
           if (dragPreview) {
             const b = targetBlock(dragPreview);
@@ -89391,6 +89433,347 @@
     };
   }
 
+  // gallery.js
+  var key4 = new PluginKey("nextnotesGallery");
+  var STACK_VISIBLE = 3;
+  var STACK_PEEK = 10;
+  function galleryPlugin(env) {
+    let view2, modes = {}, local = null, playing = null, timer = 0, stage = null;
+    const editable2 = () => env.canEdit() && !env.busy();
+    const modeOf = (id3) => local?.[id3] ?? modes[id3] ?? "";
+    function groups(doc5) {
+      const runs = [];
+      let current = null;
+      if (!doc5 || typeof doc5.forEach !== "function") return runs;
+      doc5.forEach((node2, pos) => {
+        const images = [];
+        if (node2.type.name === "paragraph" && typeof node2.forEach === "function") node2.forEach((child) => {
+          if (child.type.name === "image") images.push(child.attrs.src);
+        });
+        if (images.length && images.length === node2.childCount) {
+          if (current) current.images.push(...images), current.end = pos + node2.nodeSize;
+          else current = { images, start: pos, end: pos + node2.nodeSize };
+        } else if (current) {
+          runs.push(current);
+          current = null;
+        }
+      });
+      if (current) runs.push(current);
+      return runs.filter((run2) => run2.images.length > 1).map((run2) => ({ ...run2, id: run2.images[0] }));
+    }
+    function resolve(src) {
+      try {
+        const url = new URL(src, env.documentBase());
+        return url.protocol === "file:" ? "nkasset:" + url.pathname : url.href;
+      } catch {
+        return "";
+      }
+    }
+    function setMode(id3, mode) {
+      if (!id3) return;
+      const next = { ...modeOf(id3) ? { [id3]: modeOf(id3) } : {}, [id3]: mode };
+      local = next;
+      modes = next;
+      env.bridge()?.setImageGroup(id3, mode);
+      stopPlaying();
+      if (view2) view2.dispatch(view2.state.tr.setMeta(key4, "refresh"));
+    }
+    function stopPlaying() {
+      if (timer) {
+        clearInterval(timer);
+        timer = 0;
+      }
+      playing = null;
+    }
+    function go2(group, index2) {
+      const total = group.images.length;
+      const at = (index2 % total + total) % total;
+      playing = { id: group.id, index: at };
+      if (stage?.id !== group.id) return at;
+      stage.img.src = resolve(group.images[at]);
+      stage.counter.textContent = at + 1 + " / " + total;
+      stage.dots.forEach((dot2, i) => dot2.setAttribute("aria-current", i === at ? "true" : "false"));
+      return at;
+    }
+    function step(group, delta) {
+      const from2 = playing?.id === group.id ? playing.index : 0;
+      stopPlaying();
+      go2(group, from2 + delta);
+    }
+    function button(text6, className, onClick) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = className;
+      el.textContent = text6;
+      el.addEventListener("mousedown", (event) => event.preventDefault());
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClick();
+      });
+      return el;
+    }
+    function openZoom(group, index2, source) {
+      const list5 = group.images.map(resolve);
+      env.lightbox?.()?.open(list5, index2, { source, onNavigate: (at) => {
+        stopPlaying();
+        go2(group, at);
+      } });
+    }
+    function toolbar(group) {
+      const bar = document.createElement("div");
+      bar.className = "gallery-bar";
+      bar.setAttribute("role", "toolbar");
+      bar.style.cssText = "display:flex;align-items:center;gap:4px;margin:3px 0 2px;";
+      const count = document.createElement("span");
+      count.className = "gallery-count";
+      count.textContent = group.images.length + " \u5F20\u56FE\u7247";
+      bar.append(count);
+      bar.append(button("\u6298\u53E0", "gallery-chip", () => setMode(group.id, "stack")));
+      bar.append(button("\u5E7B\u706F\u7247", "gallery-chip", () => setMode(group.id, "slideshow")));
+      return Decoration.widget(group.start, bar, { side: -1, key: "gallery-bar-" + group.id, ignoreSelection: true });
+    }
+    function stack(group) {
+      const wrap4 = document.createElement("div");
+      wrap4.className = "gallery-stack";
+      wrap4.style.cssText = "position:relative;display:block;width:100%;max-width:560px;margin:6px 0 8px;";
+      group.images.slice(0, STACK_VISIBLE).forEach((src, index2) => {
+        const img = document.createElement("img");
+        img.className = "gallery-layer";
+        img.dataset.depth = String(index2);
+        img.src = resolve(src);
+        img.alt = "";
+        img.draggable = false;
+        img.style.cssText = "display:block;width:100%;border-radius:12px;position:" + (index2 ? "absolute" : "relative") + ";left:0;top:" + index2 * STACK_PEEK + "px;z-index:" + (3 - index2) + ";transform:scaleX(" + (1 - index2 * 0.04) + ");transform-origin:top center;" + (index2 ? "pointer-events:none;" : "");
+        wrap4.append(img);
+      });
+      const gap2 = document.createElement("div");
+      gap2.style.cssText = "height:" + ((STACK_VISIBLE - 1) * STACK_PEEK + 4) + "px;";
+      wrap4.append(gap2);
+      const more = button("\u5C55\u5F00 " + group.images.length + " \u5F20\u56FE\u7247", "gallery-expand", () => setMode(group.id, ""));
+      more.style.cssText = "display:block;margin:4px auto 0;width:max-content;max-width:100%;";
+      wrap4.append(more);
+      wrap4.addEventListener("mousedown", (event) => event.preventDefault());
+      wrap4.addEventListener("click", (event) => {
+        const layer2 = event.target.closest(".gallery-layer");
+        if (!layer2) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openZoom(group, Number(layer2.dataset.depth) || 0, layer2);
+      });
+      return Decoration.widget(group.start, wrap4, { side: -1, key: "gallery-stack-" + group.id, ignoreSelection: true });
+    }
+    function slideshow(group) {
+      const wrap4 = document.createElement("div");
+      wrap4.className = "gallery-slides";
+      wrap4.setAttribute("role", "group");
+      const frame = document.createElement("div");
+      frame.className = "gallery-stage";
+      const img = document.createElement("img");
+      img.className = "gallery-slide";
+      img.alt = "";
+      img.draggable = false;
+      frame.append(img);
+      const counter = document.createElement("span");
+      counter.className = "gallery-counter";
+      const dots = group.images.map((_2, i) => {
+        const dot2 = button("", "gallery-dot", () => {
+          stopPlaying();
+          go2(group, i);
+        });
+        dot2.setAttribute("aria-label", "\u7B2C " + (i + 1) + " \u5F20");
+        return dot2;
+      });
+      const controls = document.createElement("div");
+      controls.className = "gallery-controls";
+      controls.append(counter);
+      controls.append(button("\u2039", "gallery-arrow", () => step(group, -1)));
+      const dotRow = document.createElement("div");
+      dotRow.className = "gallery-dots";
+      dots.forEach((dot2) => dotRow.append(dot2));
+      controls.append(dotRow);
+      controls.append(button("\u203A", "gallery-arrow", () => step(group, 1)));
+      const auto = button("\u81EA\u52A8\u64AD\u653E", "gallery-chip", () => {
+        if (timer) {
+          stopPlaying();
+          auto.setAttribute("aria-pressed", "false");
+          return;
+        }
+        auto.setAttribute("aria-pressed", "true");
+        timer = setInterval(() => go2(group, (playing?.id === group.id ? playing.index : 0) + 1), 3e3);
+      });
+      auto.setAttribute("aria-pressed", "false");
+      controls.append(auto);
+      controls.append(button("\u5C55\u5F00", "gallery-chip", () => setMode(group.id, "")));
+      wrap4.append(frame, controls);
+      wrap4.addEventListener("mousedown", (event) => event.preventDefault());
+      img.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openZoom(group, playing?.id === group.id ? playing.index : 0, img);
+      });
+      stage = { id: group.id, img, counter, dots };
+      go2(group, playing?.id === group.id ? playing.index : 0);
+      return Decoration.widget(group.start, wrap4, { side: -1, key: "gallery-slides-" + group.id, ignoreSelection: true });
+    }
+    function decorations2(state) {
+      const items = [];
+      stage = null;
+      for (const group of groups(state.doc)) {
+        const mode = modeOf(group.id);
+        for (let pos = group.start; pos < group.end; ) {
+          const node2 = state.doc.nodeAt(pos);
+          if (!node2) break;
+          items.push(Decoration.node(pos, pos + node2.nodeSize, { class: "gallery-source" + (mode ? " gallery-hidden" : "") }));
+          pos += node2.nodeSize;
+        }
+        if (mode === "stack") items.push(stack(group));
+        else if (mode === "slideshow") items.push(slideshow(group));
+        else items.push(toolbar(group));
+      }
+      return DecorationSet.create(state.doc, items);
+    }
+    const plugin = new Plugin({
+      key: key4,
+      state: { init: () => DecorationSet.empty, apply(tr, old) {
+        if (tr.docChanged || tr.getMeta(key4)) return decorations2({ doc: tr.doc });
+        return old.map(tr.mapping, tr.doc);
+      } },
+      // load() replaces the state directly, so compute from the live document
+      // instead of the cached set; otherwise a freshly loaded note shows nothing.
+      props: { decorations: (state) => {
+        if (!state.doc) return DecorationSet.empty;
+        const cached = key4.getState(state);
+        if (cached && cached.find && cached.find().length) return cached;
+        return decorations2(state);
+      } },
+      view(v2) {
+        view2 = v2;
+        return {
+          update() {
+            if (!editable2()) stopPlaying();
+          },
+          destroy() {
+            stopPlaying();
+            view2 = null;
+          }
+        };
+      }
+    });
+    return {
+      plugin,
+      setModes(value) {
+        modes = value || {};
+        local = null;
+        stopPlaying();
+        if (view2) view2.dispatch(view2.state.tr.setMeta(key4, "refresh"));
+      },
+      reset() {
+        modes = {};
+        local = null;
+        stopPlaying();
+      }
+    };
+  }
+
+  // lightbox.js
+  function makeLightbox() {
+    let root2 = null, items = [], at = 0, source = null, openedAt = 0, onNavigate = null;
+    function close3() {
+      if (!root2) return;
+      root2.remove();
+      root2 = null;
+      items = [];
+      source = null;
+      onNavigate = null;
+      document.removeEventListener("keydown", onKey, true);
+    }
+    function show(next) {
+      if (!root2 || !items.length) return;
+      at = (next % items.length + items.length) % items.length;
+      root2.querySelector(".lightbox-image").src = items[at];
+      root2.querySelector(".lightbox-counter").textContent = items.length > 1 ? at + 1 + " / " + items.length : "";
+      const single = items.length < 2;
+      root2.querySelector(".lightbox-arrow.prev").hidden = single;
+      root2.querySelector(".lightbox-arrow.next").hidden = single;
+      onNavigate?.(at);
+    }
+    function onKey(event) {
+      if (!root2) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close3();
+        return;
+      }
+      if (items.length < 2) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        event.stopPropagation();
+        show(at - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        event.stopPropagation();
+        show(at + 1);
+      }
+    }
+    function button(text6, className, onClick) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = className;
+      el.textContent = text6;
+      el.addEventListener("mousedown", (event) => event.preventDefault());
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClick();
+      });
+      return el;
+    }
+    function open2(list5, index2, options = {}) {
+      const sources = (list5 || []).filter(Boolean);
+      if (!sources.length) return;
+      close3();
+      items = sources;
+      source = options.source || null;
+      onNavigate = options.onNavigate || null;
+      openedAt = Date.now();
+      root2 = document.createElement("div");
+      root2.className = "lightbox";
+      root2.setAttribute("role", "dialog");
+      root2.setAttribute("aria-modal", "true");
+      root2.setAttribute("aria-label", "\u56FE\u7247\u9884\u89C8");
+      const img = document.createElement("img");
+      img.className = "lightbox-image";
+      img.alt = "";
+      img.draggable = false;
+      const counter = document.createElement("div");
+      counter.className = "lightbox-counter";
+      root2.append(
+        img,
+        button("\u2039", "lightbox-arrow prev", () => show(at - 1)),
+        button("\u203A", "lightbox-arrow next", () => show(at + 1)),
+        counter,
+        button("\xD7", "lightbox-close", close3)
+      );
+      root2.addEventListener("mousedown", (event) => event.preventDefault());
+      root2.addEventListener("click", (event) => {
+        if (event.target.closest(".lightbox-arrow,.lightbox-close")) return;
+        if (source && event.detail >= 2 && Date.now() - openedAt < 500) {
+          const target = source;
+          close3();
+          target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, view: window }));
+          return;
+        }
+        close3();
+      });
+      document.body.append(root2);
+      document.addEventListener("keydown", onKey, true);
+      show(index2 || 0);
+    }
+    return { open: open2, close: close3, isOpen: () => !!root2 };
+  }
+
   // toc.js
   function tocPlugin(getView, jump) {
     const transform = $remark("nextnotesToc", () => () => (tree, file) => {
@@ -89509,7 +89892,9 @@
   var tools;
   var toc;
   var wikiCompletion;
+  var gallery;
   var imageWidths = {};
+  var lightbox = makeLightbox();
   var editor;
   var view;
   var bridge;
@@ -89537,26 +89922,27 @@
   var exactDocuments = /* @__PURE__ */ new Map();
   var documentKeys = /* @__PURE__ */ new WeakMap();
   var documentKey = (doc5) => {
-    let key4 = documentKeys.get(doc5);
-    if (key4 === void 0) {
-      key4 = JSON.stringify(doc5.toJSON(), (name2, value) => name2 === "colwidth" ? void 0 : value);
-      documentKeys.set(doc5, key4);
+    let key5 = documentKeys.get(doc5);
+    if (key5 === void 0) {
+      key5 = JSON.stringify(doc5.toJSON(), (name2, value) => name2 === "colwidth" ? void 0 : value);
+      documentKeys.set(doc5, key5);
     }
-    return key4;
+    return key5;
   };
   var publishedDocument = null;
   var lastLoadTimings = {};
   var sourceMode = () => view?.state.doc.firstChild?.type.name === "raw_source";
+  var restoreBehavior = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   function fullMarkdown() {
     if (sourceMode()) return view.state.doc.firstChild.textContent;
-    const key4 = documentKey(view.state.doc);
-    const cached = exactDocuments.get(key4);
+    const key5 = documentKey(view.state.doc);
+    const cached = exactDocuments.get(key5);
     if (cached) {
       fullPrefix = cached.prefix;
       return cached.text;
     }
     const text6 = fullPrefix + markdown2();
-    exactDocuments.set(key4, { text: text6, prefix: fullPrefix, protected: false });
+    exactDocuments.set(key5, { text: text6, prefix: fullPrefix, protected: false });
     return text6;
   }
   function toggleSource() {
@@ -89770,6 +90156,8 @@
     const resetSequence = message.epoch !== epoch || !loaded;
     wikiCompletion?.reset();
     tools?.reset();
+    gallery?.reset();
+    lightbox.close();
     semanticDoc = null;
     loading = true;
     loaded = false;
@@ -89854,7 +90242,7 @@
     view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));
     requestAnimationFrame(() => {
       if (restoreToken !== restoreSerial || restoreEpoch !== epoch) return;
-      window.scrollTo(0, Math.max(0, value.scroll || 0));
+      window.scrollTo({ top: Math.max(0, value.scroll || 0), behavior: restoreBehavior() });
       scheduleReport();
     });
   }
@@ -90071,6 +90459,13 @@
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, getPos())));
           window.nextnotes.openImage();
         });
+        dom.addEventListener("click", (event) => {
+          if (event.detail > 1) return;
+          const all2 = [...view.dom.querySelectorAll("img[data-original-src]")].filter((el) => !el.closest(".gallery-hidden"));
+          const index2 = all2.indexOf(dom);
+          if (index2 < 0) return;
+          lightbox.open(all2.map((el) => el.currentSrc || el.src), index2, { source: dom });
+        });
         update(node2);
         return { dom, update, ignoreMutation: () => true };
       } },
@@ -90246,6 +90641,7 @@
       view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
     }, epoch: () => epoch, command: command2, report, nativeTool: (name2) => bridge?.requestTool(name2), refreshToc: () => toc?.refresh(), waitForPreview: waitForCodePreviews });
     toc = tocPlugin(() => view, (pos) => tools.run("jump", { pos }));
+    gallery = galleryPlugin({ bridge: () => bridge, canEdit: () => loaded && !readonly && !protectedDoc && !sourceMode(), busy, documentBase: () => documentBase, lightbox: () => lightbox });
     editor = await Editor.make().config((ctx) => {
       ctx.set(prismConfig.key, { configureRefractor: () => refractor });
       ctx.update(uploadConfig.key, (previous4) => ({ ...previous4, uploader: (files, schema5) => tools.uploader(files, schema5), enableHtmlFileUploader: true, uploadWidgetFactory: (pos, spec2) => {
@@ -90256,7 +90652,7 @@
       ctx.set(rootCtx, document.querySelector("#editor"));
       ctx.set(defaultValueCtx, "");
       ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, editable: () => !readonly && !protectedDoc && !presentMode, attributes: { "aria-label": "\u7B14\u8BB0\u6240\u89C1\u5373\u6240\u5F97\u7F16\u8F91\u5668", role: "textbox", "aria-multiline": "true", spellcheck: "true" } }));
-    }).use(commonmark.filter((plugin) => plugin !== docSchema)).use(documentSchema).use(gfm2).use(history2).use(upload).use(clipboard).use(cursor).use(indent2).use(trailing).use(prism).use(sourceSchema).use(math3).use(wiki2).use($prose(() => wikiCompletion.plugin)).use(toc.plugins).use($prose(() => tools.plugin)).use(hostPlugin).create();
+    }).use(commonmark.filter((plugin) => plugin !== docSchema)).use(documentSchema).use(gfm2).use(history2).use(upload).use(clipboard).use(cursor).use(indent2).use(trailing).use($prose(() => gapCursor())).use(prism).use(sourceSchema).use(math3).use(wiki2).use($prose(() => wikiCompletion.plugin)).use(toc.plugins).use($prose(() => tools.plugin)).use($prose(() => gallery.plugin)).use(hostPlugin).create();
     view = action((ctx) => ctx.get(editorViewCtx));
     initialDoc = view.state.doc;
     attachLinkHint(view);
@@ -90280,7 +90676,9 @@
       // Available only through an explicitly enabled Chromium debugging endpoint.
       performance: () => lastLoadTimings,
       sourceView: () => sourceView()?.cm,
-      view: () => view
+      view: () => view,
+      gallery: () => gallery,
+      lightbox: () => lightbox
     };
     new QWebChannel(qt.webChannelTransport, (channel) => {
       bridge = channel.objects.bridge;
@@ -90301,11 +90699,12 @@
       });
       bridge.optionsRequested.connect((options) => {
         imageWidths = options.imageWidths || {};
+        gallery?.setModes(options.imageGroups || {});
         for (const image2 of view.dom.querySelectorAll("img[data-original-src]")) image2.style.width = imageWidths[image2.dataset.originalSrc] ? imageWidths[image2.dataset.originalSrc] + "px" : "";
         readonly = !!options.readonly;
         view.setProps({ editable: () => !readonly && !protectedDoc && !presentMode });
         sourceView()?.refresh();
-        for (const [key4, value] of Object.entries(options.theme || {})) document.documentElement.style.setProperty("--" + key4, value);
+        for (const [key5, value] of Object.entries(options.theme || {})) document.documentElement.style.setProperty("--" + key5, value);
       });
       bridge.actionRequested.connect((message) => {
         if (message.epoch === epoch && (!sourceMode() || ["search", "findNext"].includes(message.name))) tools.run(message.name, message.args || {});
@@ -90326,11 +90725,11 @@
     });
     document.addEventListener("keydown", (event) => {
       if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const key4 = event.key.toLowerCase();
-      if (!["z", "y"].includes(key4) || event.target.closest("input,textarea")) return;
+      const key5 = event.key.toLowerCase();
+      if (!["z", "y"].includes(key5) || event.target.closest("input,textarea")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      bridge.history(key4 === "y" || event.shiftKey);
+      bridge.history(key5 === "y" || event.shiftKey);
     }, true);
     window.addEventListener("scroll", () => {
       scheduleReport();

@@ -128,6 +128,8 @@ public:
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QVariantMap imageWidths() const;
     Q_INVOKABLE void setImageWidth(const QString &source, int width);
+    Q_INVOKABLE QVariantMap imageGroups() const;
+    Q_INVOKABLE void setImageGroup(const QString &key, const QString &mode);
     Q_INVOKABLE QVariantList tableWidths() const;
     Q_INVOKABLE void setTableWidths(const QVariantList &widths);
     Q_INVOKABLE void inspectTemplates();

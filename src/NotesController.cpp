@@ -195,6 +195,16 @@ void NotesController::setImageWidth(const QString &source, int width) {
     auto widths = imageWidths(); if (width <= 0) widths.remove(source); else widths.insert(source, std::clamp(width, 64, 1600));
     QSettings().setValue(positionKey() + "/images", widths); emit changed();
 }
+// Consecutive-image groups keep their view mode in preferences, keyed by the
+// first image source, so the Markdown document never gains a private syntax.
+QVariantMap NotesController::imageGroups() const { return QSettings().value(positionKey() + "/imageGroups").toMap(); }
+void NotesController::setImageGroup(const QString &key, const QString &mode) {
+    if (key.isEmpty()) return;
+    auto groups = imageGroups();
+    // An empty mode means "expanded", which is the default and needs no entry.
+    if (mode.isEmpty()) groups.remove(key); else groups.insert(key, mode);
+    QSettings().setValue(positionKey() + "/imageGroups", groups); emit changed();
+}
 void NotesController::openLink(const QString &href) {
     if(href.startsWith("wiki:")){if(!busy())send("resolveWiki",{{"path",m_path},{"target",href.mid(5).section('#',0,0)},{"fragment",href.mid(5).section('#',1)}});return;}
     const QUrl url(href);

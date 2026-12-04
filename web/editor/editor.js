@@ -15,14 +15,17 @@ import {sourceSchema,documentSchema} from './source-mode.js';
 import {sourceNodeView,sourceView} from './source-view.js';
 import {codeNodeView,waitForCodePreviews} from './code-view.js';
 import {makeTools} from './tools.js';
+import {galleryPlugin} from './gallery.js';
+import {makeLightbox} from './lightbox.js';
 import {tocPlugin} from './toc.js';
 import {trailing} from '@milkdown/kit/plugin/trailing';
+import {gapCursor} from '@milkdown/kit/prose/gapcursor';
 import {$prose} from '@milkdown/kit/utils';
 import {Plugin, EditorState, TextSelection, NodeSelection} from '@milkdown/kit/prose/state';
 import {Decoration} from '@milkdown/kit/prose/view';
 import {undo, redo, undoDepth, redoDepth, closeHistory} from '@milkdown/kit/prose/history';
 import {deleteRow, deleteColumn, deleteTable} from '@milkdown/kit/prose/tables';
-let tools,toc,wikiCompletion;let imageWidths={};
+let tools,toc,wikiCompletion,gallery;let imageWidths={};const lightbox=makeLightbox();
 let editor, view, bridge, epoch=0, sequence=0, loaded=false, readonly=true, protectedDoc=false, presentMode=false;
 let original='', initialDoc, serializedDoc, serialized='', initialSemantic='', composing=false, pendingFlush=0, pendingRestore=null;
 let semanticDoc,semanticOriginal;
@@ -33,6 +36,10 @@ const documentKeys=new WeakMap();
 const documentKey=doc=>{let key=documentKeys.get(doc);if(key===undefined){key=JSON.stringify(doc.toJSON(),(name,value)=>name==='colwidth'?undefined:value);documentKeys.set(doc,key);}return key;};
 let publishedDocument=null,lastLoadTimings={};
 const sourceMode=()=>view?.state.doc.firstChild?.type.name==='raw_source';
+// Restoring a saved position glides instead of jumping, unless the user asked
+// the system for reduced motion. Presentation paging keeps its own instant
+// jumps, so this is deliberately not a global scroll-behavior rule.
+const restoreBehavior=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 function fullMarkdown(){
  if(sourceMode())return view.state.doc.firstChild.textContent;
  const key=documentKey(view.state.doc);const cached=exactDocuments.get(key);
@@ -165,7 +172,7 @@ function load(message){
  const started=performance.now();let phase=started;lastLoadTimings={};publishedDocument=null;
  const mark=name=>{const now=performance.now();lastLoadTimings[name]=now-phase;phase=now;};
  const resetSequence=message.epoch!==epoch||!loaded;
- wikiCompletion?.reset();tools?.reset();semanticDoc=null;loading=true;loaded=false;documentBase=message.baseUrl||'file:///';window.noteLibrary=message.library||window.noteLibrary||'';epoch=message.epoch;if(resetSequence)sequence=0;original=message.source;serializedDoc=null;
+ wikiCompletion?.reset();tools?.reset();gallery?.reset();lightbox.close();semanticDoc=null;loading=true;loaded=false;documentBase=message.baseUrl||'file:///';window.noteLibrary=message.library||window.noteLibrary||'';epoch=message.epoch;if(resetSequence)sequence=0;original=message.source;serializedDoc=null;
  fullPrefix=message.prefix??fullPrefix;sourceEdited=false;previousSource=fullPrefix+original;sourcePreferred=message.sourceMode??sourcePreferred;exactDocuments.clear();
  const parsed=sourcePreferred?null:parseRich(original);
  protectedDoc=parsed?.protected||false;
@@ -200,7 +207,7 @@ function restore(value){
  if(value.query){find(value.query,true);return;}
  const pos=map.position(Math.max(0,Math.min(map.text.length,value.cursor||0)));
  view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));
- requestAnimationFrame(()=>{if(restoreToken!==restoreSerial||restoreEpoch!==epoch)return;window.scrollTo(0,Math.max(0,value.scroll||0));scheduleReport();});
+ requestAnimationFrame(()=>{if(restoreToken!==restoreSerial||restoreEpoch!==epoch)return;window.scrollTo({top:Math.max(0,value.scroll||0),behavior:restoreBehavior()});scheduleReport();});
 }
 function find(query,first=false){
  const map=plainMap(), from=first?0:map.offset(view.state.selection.to), lower=map.text.toLowerCase();
@@ -324,6 +331,14 @@ const hostPlugin=$prose(()=>new Plugin({
    const update=value=>{if(value.type.name!=='image')return false;node=value;dom.alt=node.attrs.alt||'';dom.dataset.originalSrc=node.attrs.src;dom.style.width=imageWidths[node.attrs.src]?imageWidths[node.attrs.src]+'px':'';
     try{const url=new URL(node.attrs.src,documentBase);dom.src=url.protocol==='file:'?'nkasset:'+url.pathname:url.href;}catch{dom.removeAttribute('src');}return true;};
    dom.addEventListener('dblclick',()=>{view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,getPos())));window.nextnotes.openImage();});
+   // A single click previews the picture full size. The list is every image the
+   // reader can actually see, so the overlay's arrows walk the whole note.
+   dom.addEventListener('click',event=>{
+    if(event.detail>1)return;
+    const all=[...view.dom.querySelectorAll('img[data-original-src]')].filter(el=>!el.closest('.gallery-hidden'));
+    const index=all.indexOf(dom);if(index<0)return;
+    lightbox.open(all.map(el=>el.currentSrc||el.src),index,{source:dom});
+   });
    update(node);return {dom,update,ignoreMutation:()=>true};
   }},
   handleKeyDown(v,event){
@@ -401,16 +416,17 @@ async function start(){
  }});
  tools=makeTools({editor:()=>editor,bridge:()=>bridge,busy,canEdit:()=>loaded&&!readonly&&!protectedDoc&&!sourceMode(),sourceMode:()=>sourceMode(),setPresenting:active=>{presentMode=!!active;view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});},epoch:()=>epoch,command,report,nativeTool:name=>bridge?.requestTool(name),refreshToc:()=>toc?.refresh(),waitForPreview:waitForCodePreviews});
  toc=tocPlugin(()=>view,pos=>tools.run('jump',{pos}));
+ gallery=galleryPlugin({bridge:()=>bridge,canEdit:()=>loaded&&!readonly&&!protectedDoc&&!sourceMode(),busy,documentBase:()=>documentBase,lightbox:()=>lightbox});
  editor=await Editor.make().config(ctx=>{
   ctx.set(prismConfig.key,{configureRefractor:()=>allRefractor});
   ctx.update(uploadConfig.key,previous=>({...previous,uploader:(files,schema)=>tools.uploader(files,schema),enableHtmlFileUploader:true,uploadWidgetFactory:(pos,spec)=>{const dom=document.createElement('span');dom.textContent='正在导入附件…';return Decoration.widget(pos,dom,spec);}}));
   ctx.set(rootCtx,document.querySelector('#editor'));ctx.set(defaultValueCtx,'');
   ctx.update(editorViewOptionsCtx,prev=>({...prev,editable:()=>!readonly&&!protectedDoc&&!presentMode,attributes:{'aria-label':'笔记所见即所得编辑器',role:'textbox','aria-multiline':'true',spellcheck:'true'}}));
- }).use(cm.commonmark.filter(plugin=>plugin!==cm.docSchema)).use(documentSchema).use(gfm.gfm).use(history).use(upload).use(clipboard).use(cursor).use(indent).use(trailing).use(prism).use(sourceSchema).use(math).use(wiki).use($prose(()=>wikiCompletion.plugin)).use(toc.plugins).use($prose(()=>tools.plugin)).use(hostPlugin).create();
+ }).use(cm.commonmark.filter(plugin=>plugin!==cm.docSchema)).use(documentSchema).use(gfm.gfm).use(history).use(upload).use(clipboard).use(cursor).use(indent).use(trailing).use($prose(()=>gapCursor())).use(prism).use(sourceSchema).use(math).use(wiki).use($prose(()=>wikiCompletion.plugin)).use(toc.plugins).use($prose(()=>tools.plugin)).use($prose(()=>gallery.plugin)).use(hostPlugin).create();
  view=action(ctx=>ctx.get(editorViewCtx));initialDoc=view.state.doc;attachLinkHint(view);
  window.nextnotes={openMath:()=>{tools.uiNow();bridge?.requestTool('math');},openImage:()=>{tools.uiNow();bridge?.requestTool('image');},command,load,find,restore,tools:tools.run,toolsState:tools.state,exportBody:()=>tools.exportReady(0),snapshot:()=>({epoch,baseUrl:documentBase,source:sourceMode()?fullMarkdown():fullMarkdown().slice(fullPrefix.length),fullSource:fullMarkdown(),sourceMode:sourceMode(),doc:view.state.doc.toJSON(),composing:busy()||!!tools?.hasPending(),selection:view.state.selection.toJSON()}),
   // Available only through an explicitly enabled Chromium debugging endpoint.
-  performance:()=>lastLoadTimings,sourceView:()=>sourceView()?.cm,view:()=>view};
+  performance:()=>lastLoadTimings,sourceView:()=>sourceView()?.cm,view:()=>view,gallery:()=>gallery,lightbox:()=>lightbox};
  new QWebChannel(qt.webChannelTransport,channel=>{
   bridge=channel.objects.bridge;
   bridge.loadRequested.connect(message=>{try{load(message);}catch(error){bridge.failed(error.message);console.error(error.stack);}});
@@ -418,6 +434,7 @@ async function start(){
   bridge.flushRequested.connect(token=>{pendingFlush=token;if(!busy())report();});
   bridge.optionsRequested.connect(options=>{
    imageWidths=options.imageWidths||{};
+   gallery?.setModes(options.imageGroups||{});
    for(const image of view.dom.querySelectorAll('img[data-original-src]'))image.style.width=imageWidths[image.dataset.originalSrc]?imageWidths[image.dataset.originalSrc]+'px':'';
    readonly=!!options.readonly;view.setProps({editable:()=>!readonly&&!protectedDoc&&!presentMode});sourceView()?.refresh();
    for(const [key,value] of Object.entries(options.theme||{}))document.documentElement.style.setProperty('--'+key,value);
