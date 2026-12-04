@@ -57,7 +57,7 @@ Item {
     property string lastOptions: ""
     function updateOptions() {
         if (!webReady) return
-        const options = {readonly: readOnly, theme: theme, imageWidths: controller.imageWidths()}
+        const options = {readonly: readOnly, theme: theme, imageWidths: controller.imageWidths(), imageGroups: controller.imageGroups()}
         const encoded = JSON.stringify(options)
         if (encoded === lastOptions) return
         lastOptions = encoded
@@ -98,6 +98,7 @@ Item {
         function exitPresentation() { root.action("presentExit") }
         function requestPresentation(args) { root.presentationRequested(!!(args && args.fromCursor)) }
         function copyText(text) { root.controller.copyText(text) }
+        function setImageGroup(key, mode) { root.controller.setImageGroup(key, mode) }
         function openLink(href) { root.controller.openLink(href) }
         function importFile(request, generation, source, name, data) { root.controller.importAttachment(request, generation, source, name, data) }
         function chooseFile(request, generation) { attachmentDialog.request = request; attachmentDialog.generation = generation; attachmentDialog.open() }

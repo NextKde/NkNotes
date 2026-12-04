@@ -103,13 +103,20 @@ ApplicationWindow {
     property int presentationPreviousVisibility: Window.Windowed
     property bool presentationLaserPreference: true
     property string presentationModePreference: "page"
+    // Presentation comes in two shapes: full screen, and the ordinary window with
+    // the same paging and laser pointer. The request is kept apart from the live
+    // flag because onPresentingChanged decides the window state when the web view
+    // reports that presentation actually began.
+    property bool presentationWindowedRequest: false
+    property bool presentationWindowed: false
     function presentationAvailable() {
         return hasLibrary && !trashView && !!controller.path && !session.sourceMode && !session.composing
             && !controller.busy && source.webReady && source.visible && !source.popupActive && !source.exporting
     }
-    function startPresentation(fromCursor) {
+    function startPresentation(fromCursor, windowed) {
         if (!presentationAvailable()) return
         closePresentationPanels()
+        presentationWindowedRequest = !!windowed
         source.action("presentStart", {
             split: controller.preference("presentationSplitLevel", 2),
             fromCursor: !!fromCursor,
@@ -118,6 +125,20 @@ ApplicationWindow {
         })
     }
     function stopPresentation() { if (presenting) source.action("presentExit") }
+    // Switch between the two shapes while presenting. Leaving full screen returns
+    // to whatever the window was before presentation, so a maximized window stays
+    // maximized instead of dropping to a small default size.
+    function setPresentationWindowed(windowed) {
+        if (!presenting || presentationWindowed === windowed) return
+        presentationWindowed = windowed
+        presentationWindowedRequest = windowed
+        if (windowed) {
+            if (presentationPreviousVisibility === Window.Maximized) showMaximized()
+            else showNormal()
+        } else if (visibility !== Window.FullScreen) {
+            visibility = Window.FullScreen
+        }
+    }
     function setPresentationMode(mode) {
         if (!presenting) return
         const value = mode === "continuous" ? "continuous" : "page"
@@ -144,9 +165,11 @@ ApplicationWindow {
     onPresentingChanged: {
         if (presenting) {
             presentationPreviousVisibility = visibility
-            if (visibility !== Window.FullScreen) visibility = Window.FullScreen
+            presentationWindowed = presentationWindowedRequest
+            if (!presentationWindowed && visibility !== Window.FullScreen) visibility = Window.FullScreen
             Qt.callLater(function() { source.editor.forceActiveFocus(Qt.OtherFocusReason) })
         } else {
+            presentationWindowed = false
             if (presentationPreviousVisibility === Window.FullScreen) visibility = Window.FullScreen
             else if (presentationPreviousVisibility === Window.Maximized) showMaximized()
             else showNormal()
@@ -155,7 +178,7 @@ ApplicationWindow {
     }
     Connections {
         target: source
-        function onPresentationRequested(fromCursor) { root.startPresentation(fromCursor) }
+        function onPresentationRequested(fromCursor) { root.startPresentation(fromCursor, false) }
         function onEditorStateChanged() {
             if (!root.presenting) return
             const laser = !!(root.presentState && root.presentState.laser)
@@ -890,6 +913,14 @@ ApplicationWindow {
             }
             LiquidActionButton {
                 implicitWidth: 34; implicitHeight: 30
+                iconOnly: true; iconName: root.presentationWindowed ? "arrow_up_left_arrow_down_right" : "arrow_down_right_arrow_up_left"; iconSize: 16
+                backdrop: readingBackdrop
+                Accessible.name: root.presentationWindowed ? "全屏演示" : "窗口演示"
+                onClicked: root.setPresentationWindowed(!root.presentationWindowed)
+                KosToolTip { target: parent; backdrop: readingBackdrop; text: root.presentationWindowed ? "切换到全屏 (F)" : "切换到窗口 (F)" }
+            }
+            LiquidActionButton {
+                implicitWidth: 34; implicitHeight: 30
                 iconOnly: true; iconName: "xmark"; iconSize: 16
                 backdrop: readingBackdrop
                 Accessible.name: "退出演示"
@@ -1493,7 +1524,8 @@ ApplicationWindow {
         LiquidPopoverItem { text: "大纲 / 折叠"; enabled: !session.sourceMode && source.webReady; onTriggered: source.openTool("outline", actionMenu) }
         LiquidPopoverItem { text: "图片属性…"; enabled: !session.sourceMode && !!source.editorState.image; onTriggered: source.openTool("image", actionMenu) }
         LiquidPopoverItem { text: "代码语言与复制…"; enabled: !session.sourceMode && !!source.editorState.code; onTriggered: source.openTool("code", actionMenu) }
-        LiquidPopoverItem { text: "演示模式"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false) }
+        LiquidPopoverItem { text: "演示模式（全屏）"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false, false) }
+        LiquidPopoverItem { text: "演示模式（窗口）"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false, true) }
         LiquidPopoverItem { text: "附件管理…"; enabled: !session.sourceMode && !controller.externalDocument; onTriggered: source.openTool("attachments", actionMenu) }
     }
     NotesPopover {
@@ -1505,8 +1537,11 @@ ApplicationWindow {
         LiquidPopoverItem { text: "打印…"; enabled: outputMenu.canRender; onTriggered: source.printPreview() }
     }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.popupsOpen && !controller.busy && !session.composing; onActivated: libraryActions.openExternalFile() }
-    Shortcut { sequence: "F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(false) }
-    Shortcut { sequence: "Shift+F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(true) }
+    Shortcut { sequence: "F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(false, false) }
+    Shortcut { sequence: "Shift+F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(true, false) }
+    Shortcut { sequence: "F6"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(false, true) }
+    Shortcut { sequence: "Shift+F6"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(true, true) }
+    Shortcut { sequence: "F"; enabled: root.presenting; onActivated: root.setPresentationWindowed(!root.presentationWindowed) }
     Shortcut { sequence: "Escape"; enabled: root.presenting; onActivated: root.stopPresentation() }
     NotesContentPopover {
         id: namePanel; sourceItem: readingScene; preferredWidth: 330
@@ -1606,7 +1641,7 @@ ApplicationWindow {
                 width: shortcutScroll.availableWidth; spacing: 18
                 Repeater {
                     model: [
-                        {title: "应用与笔记", rows: ["Ctrl+N　新建笔记", "Ctrl+S　保存", "Ctrl+O　临时编辑外部 Markdown", "Ctrl+Shift+I　导入 Markdown", "Ctrl+,　设置", "Ctrl+Shift+F　搜索全部笔记", "Ctrl+Shift+B　显示或隐藏导航", "Alt+← / →　前一篇 / 后一篇笔记", "F5 / Shift+F5　从头 / 从当前标题演示"]},
+                        {title: "应用与笔记", rows: ["Ctrl+N　新建笔记", "Ctrl+S　保存", "Ctrl+O　临时编辑外部 Markdown", "Ctrl+Shift+I　导入 Markdown", "Ctrl+,　设置", "Ctrl+Shift+F　搜索全部笔记", "Ctrl+Shift+B　显示或隐藏导航", "Alt+← / →　前一篇 / 后一篇笔记", "F5 / Shift+F5　全屏演示（从头 / 从当前标题）", "F6 / Shift+F6　窗口演示（从头 / 从当前标题）"]},
                         {title: "列表与画廊", rows: ["方向键　移动游标，Enter / 空格打开", "画廊 ↑ / ↓　移动一行；← / → 移动一项", "Home / End　第一项 / 最后一项", "Ctrl+A　选择当前结果（最多 200 篇）", "Ctrl+空格 / Ctrl+点击　切换选中", "Shift+方向键 / Shift+点击　连续选择", "菜单键 / Shift+F10　当前笔记右键菜单", "Esc　取消多选或拖动"]},
                         {title: "正文编辑", rows: ["/　插入与转换内容块", "Ctrl+B / Ctrl+I　粗体 / 斜体", "Ctrl+Shift+X　删除线", "Ctrl+E　行内代码", "Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y　撤销 / 重做", "Ctrl+F / Ctrl+H　查找 / 替换", "Alt+Shift+↑ / ↓　移动块", "Enter / Shift+Enter　分段 / 段内换行", "Tab / Shift+Tab　列表缩进、表格导航", "Ctrl+Enter　退出表格", "Ctrl+点击链接　打开链接", "大纲 ▸/▾、左右键　折叠与展开"]},
                         {title: "Markdown 源码", rows: ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y　撤销 / 重做", "Tab / Shift+Tab　增加 / 减少缩进", "使用工具栏「正文」或更多菜单返回正文"]}

@@ -23,10 +23,14 @@ The resulting `nextnotes-flatpak-x86_64` artifact contains the application and
 Sources bundles, a schema-2 `org.nextks.notes.flatpak-release.json`, byte-exact
 metadata, environment evidence, and SHA256SUMS. The manifest is read back from
 the final bundle with libflatpak; neither online origin nor runtime repository
-URLs are embedded. The application has no broad host filesystem access. Files
-are selected through portals, and the private library lives under Flatpak's
-application-specific XDG data directory. Existing native libraries are not
-silently adopted or modified.
+URLs are embedded. The application keeps its private library under Flatpak's
+application-specific XDG data directory. Markdown import must work even when a
+desktop portal file chooser is unavailable or falls back to an in-sandbox
+dialog, so the bundle requests **read-only** access to the user's home
+directory (`--filesystem=home:ro`). This lets the picker list and read source
+notes anywhere under `$HOME`; the app cannot modify those files outside its
+private library. Writing an external Markdown file still requires a portal
+grant; existing native libraries are not silently adopted or modified.
 
 After reviewing the successful run, publish its immutable artifacts in the
 `NextKde/NkNotes` stable `vX.Y.Z` Release, targeting the recorded source commit.

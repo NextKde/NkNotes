@@ -10,6 +10,22 @@ profile = Path.home() / ".var/app" / app
 evidence = Path("tmp/evidence")
 evidence.mkdir(parents=True, exist_ok=True)
 
+# Import must not depend on the desktop portal being available: the bundle
+# declares read-only home access, so a plain Markdown file under $HOME is
+# visible to the sandbox. This is the regression that made import fail when
+# the portal file chooser fell back to an in-sandbox dialog.
+probe = Path.home() / "nextnotes-import-probe.md"
+probe.write_text("# nextnotes import probe\n")
+try:
+    readable = subprocess.run(
+        ["flatpak", "run", "--command=sh", app, "-c",
+         f'test -r "$HOME/{probe.name}"'],
+        capture_output=True, text=True)
+    if readable.returncode != 0:
+        raise RuntimeError("Sandbox cannot read a Markdown file under $HOME")
+finally:
+    probe.unlink(missing_ok=True)
+
 
 def wait_for(probe, description, seconds=45):
     end = time.monotonic() + seconds

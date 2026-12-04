@@ -77,3 +77,91 @@ body.present-idle .present-laser-dot { opacity:0!important; }
 .present-edge.prev { left:12px; }
 .present-edge.next { right:12px; }
 body.present-edge-prev .present-edge.prev,body.present-edge-next .present-edge.next { opacity:1; }
+
+/* Consecutive-image groups. The originals stay in the document and are hidden
+   while a stack or slideshow shows; exports and printing always expand them.
+   Layout that positions the stacked layers lives inline in gallery.js, because
+   the back layers are absolutely positioned and must keep this box as their
+   containing block. */
+/* An image paragraph keeps the normal paragraph rhythm so a caret can sit in
+   the gap below the picture, and the image is a block so it actually occupies
+   its own height instead of collapsing onto the text baseline. */
+.gallery-source { margin:0 0 .75em; }
+.gallery-source > img { display:block; }
+.gallery-hidden { display:none!important; }
+.gallery-bar { opacity:.55;transition:opacity .18s ease; }
+.gallery-bar:hover { opacity:1; }
+.gallery-count { font:11.5px/1.4 var(--font);color:var(--muted);margin-right:2px; }
+.gallery-chip { padding:2px 8px;border:1px solid var(--border);border-radius:999px;background:var(--background);color:var(--muted);font:11.5px/1.4 var(--font);cursor:pointer;transition:color .15s ease,border-color .15s ease,background-color .15s ease,transform .12s ease; }
+.gallery-chip:hover { color:var(--text);border-color:var(--accent); }
+.gallery-chip:active { transform:scale(.96); }
+.gallery-layer { background:var(--background);box-shadow:0 2px 10px rgba(0,0,0,.22);border:1px solid var(--border); }
+/* A click on a picture opens the full-size preview, so both views advertise it. */
+.gallery-layer,.gallery-slide { cursor:zoom-in; }
+/* The deck and the slideshow fade in when the mode switches, so a fold does
+   not read as a hard cut. */
+.gallery-stack,.gallery-slides { animation:gallery-in .22s ease both; }
+@keyframes gallery-in { from { opacity:0;transform:translateY(6px); } to { opacity:1;transform:none; } }
+.gallery-expand { padding:3px 12px;border:1px solid var(--border);border-radius:999px;background:var(--background);color:var(--text);font:12px/1.4 var(--font);cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.16);white-space:nowrap;transition:border-color .15s ease,box-shadow .15s ease,transform .12s ease; }
+.gallery-expand:hover { border-color:var(--accent);box-shadow:0 2px 9px rgba(0,0,0,.22); }
+.gallery-expand:active { transform:scale(.97); }
+.gallery-slides { margin:10px 0 14px; }
+.gallery-stage { display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--text) 4%,transparent);border-radius:10px;overflow:hidden; }
+.gallery-slide { display:block;max-width:100%;max-height:min(62vh,560px);object-fit:contain;transition:opacity .16s ease; }
+.gallery-counter { font:11.5px/1.4 var(--font);color:var(--muted);font-variant-numeric:tabular-nums; }
+.gallery-controls { display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px; }
+.gallery-arrow { width:24px;height:24px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--background);color:var(--text);font:14px/1 sans-serif;cursor:pointer;transition:border-color .15s ease,background-color .15s ease,transform .12s ease; }
+.gallery-arrow:hover { border-color:var(--accent); }
+.gallery-arrow:active { transform:scale(.92); }
+.gallery-dots { display:flex;gap:6px; }
+.gallery-dot { width:7px;height:7px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--text) 25%,transparent);cursor:pointer;transition:background-color .18s ease,transform .18s ease; }
+.gallery-dot[aria-current="true"] { background:var(--accent);transform:scale(1.25); }
+.gallery-chip[aria-pressed="true"] { color:var(--text);border-color:var(--accent); }
+@media (prefers-reduced-motion: reduce) { .gallery-stack,.gallery-slides { animation:none; } .gallery-chip,.gallery-expand,.gallery-arrow,.gallery-dot,.gallery-slide { transition:none; } }
+@media print { .gallery-hidden { display:block!important; } .gallery-bar,.gallery-stack,.gallery-slides { display:none!important; } }
+.exported .gallery-hidden { display:block!important; }
+.exported .gallery-bar,.exported .gallery-stack,.exported .gallery-slides { display:none!important; }
+
+/* Full-size picture preview. It lives on <body>, outside the editor, so it is
+   never part of the note, an export or a print. */
+.lightbox { position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.86);animation:lightbox-in .16s ease both; }
+.lightbox-image { display:block;max-width:calc(100vw - 96px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.5);cursor:zoom-out; }
+.lightbox-arrow { position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:24px/1 sans-serif;cursor:pointer;transition:background-color .15s ease,transform .12s ease; }
+.lightbox-arrow:hover { background:rgba(0,0,0,.7); }
+.lightbox-arrow:active { transform:scale(.93); }
+.lightbox-arrow.prev { left:18px; }
+.lightbox-arrow.next { right:18px; }
+.lightbox-arrow[hidden] { display:none; }
+.lightbox-close { position:absolute;top:16px;right:18px;width:36px;height:36px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:20px/1 sans-serif;cursor:pointer;transition:background-color .15s ease,transform .12s ease; }
+.lightbox-close:hover { background:rgba(0,0,0,.7); }
+.lightbox-close:active { transform:scale(.93); }
+.lightbox-counter { position:absolute;left:0;right:0;bottom:18px;text-align:center;color:#fff;font:13px/1.4 var(--font);opacity:.82;pointer-events:none; }
+@keyframes lightbox-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .lightbox { animation:none; } .lightbox-arrow,.lightbox-close { transition:none; } }
+@media print { .lightbox { display:none!important; } }
+.exported .lightbox { display:none!important; }
+
+/* Scrollbars: the platform default is a wide opaque bar that clashes with the
+   themed surface. These rules only restyle the bar; scrolling behaviour itself
+   is left native, because presentation paging relies on instant jumps. */
+::-webkit-scrollbar { width:10px;height:10px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--text) 18%,transparent);border-radius:999px;border:2px solid transparent;background-clip:content-box; }
+::-webkit-scrollbar-thumb:hover { background:color-mix(in srgb,var(--text) 34%,transparent);background-clip:content-box; }
+::-webkit-scrollbar-corner { background:transparent; }
+
+/* Interaction feedback. Only colour, shadow and transform animate, never
+   layout, so nothing reflows while a pointer moves across the note. */
+a { transition:color .15s ease; }
+img { transition:box-shadow .18s ease,filter .18s ease; }
+.ProseMirror img:hover { box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent); }
+.ProseMirror-selectednode,.editor-selected-block { transition:background-color .16s ease; }
+li[data-checked]::before { transition:border-color .16s ease,background-color .16s ease,transform .12s ease; }
+li[data-checked]::before:hover { transform:scale(1.1); }
+li[data-checked=true]::after { transition:opacity .16s ease; }
+li[data-checked=true]>p { transition:color .2s ease; }
+blockquote { transition:border-color .18s ease; }
+blockquote:hover { border-left-color:var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  a,img,.ProseMirror-selectednode,.editor-selected-block,li[data-checked]::before,li[data-checked]::after,li[data-checked=true]>p,blockquote { transition:none; }
+}

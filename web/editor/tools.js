@@ -22,11 +22,15 @@ export function makeTools(env){
  // DingTalk-style laser pointer: a glowing dot with a short fading tail in
  // viewport coordinates, plus the two presentation flow modes.
  let presentLaser=true,presentMode='page',presentWheelAt=0,presentActivityTick=0;
+ let presentIdle=false,presentEdgePrev=false,presentEdgeNext=false;
  let presentLaserDot=null,presentTrail=null,presentTrailCtx=null,presentTrailFrame=0;
- let presentPointer=null,presentLastPush=0,presentPulse=null,presentTrailPoints=[];
- // Raw pointer updates cut the laser's perceived lag; plain mousemove is the
- // fallback for older engines.
- const presentMoveEvent='onpointerrawupdate' in window?'pointerrawupdate':'mousemove';
+ let presentTrailRatio=1,presentTrailDirty=null;
+ let presentPointer=null,presentPulse=null,presentTrailPoints=[];
+ // pointermove plus getCoalescedEvents() delivers every hardware sample in one
+ // handler call per frame. pointerrawupdate fired the handler once per sample
+ // instead, so a 1000 Hz mouse spent 1000 calls a second on bookkeeping that
+ // the frame loop does anyway.
+ const presentMoveEvent='pointermove';
  const key=new PluginKey('nextnotesTools');
  const editable=()=>env.canEdit()&&!env.busy()&&!presenting;
  const notify=text=>env.bridge()?.notice(text);
@@ -128,15 +132,16 @@ export function makeTools(env){
   document.body.classList.toggle('present-laser',presenting&&presentLaser);
  }
  // The tail is a fine, continuous light streak rather than a chain of stamps:
- // one polyline stroked three times (halo, beam, hot core) with a gradient
- // that fades toward the oldest point. That keeps the line seam-free and costs
- // three strokes per frame instead of hundreds of scaled sprite draws — the
- // sprite stamping was what made the tail look grainy and stutter. The canvas
- // travels with the pointer at device resolution.
- const TRAIL_SIZE=440,TRAIL_MS=500,TRAIL_REACH=180;
+ // one path stroked three times (halo, beam, hot core) with a gradient that
+ // fades toward the oldest point.
+ // The backing store matches the device pixel ratio exactly. Capping it lower
+ // made the compositor upscale the canvas, which turned every stroke edge into
+ // a staircase; that was the visible "sawtooth" on the tail.
+ const TRAIL_SIZE=440,TRAIL_MS=480,TRAIL_REACH=180;
  function presentSizeLaser(){
   if(!presentTrail)return;
-  const ratio=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+  const ratio=Math.max(1,window.devicePixelRatio||1);
+  presentTrailRatio=ratio;
   presentTrail.style.width=TRAIL_SIZE+'px';presentTrail.style.height=TRAIL_SIZE+'px';
   presentTrail.width=Math.round(TRAIL_SIZE*ratio);presentTrail.height=Math.round(TRAIL_SIZE*ratio);
   presentTrailCtx.setTransform(ratio,0,0,ratio,0,0);
@@ -162,7 +167,7 @@ export function makeTools(env){
   presentTrail=presentTrailCtx=presentLaserDot=null;
  }
  function presentClearTrail(){
-  presentTrailPoints=[];presentPointer=null;presentLastPush=0;presentPulse=null;
+  presentTrailPoints=[];presentPointer=null;presentPulse=null;presentTrailDirty=null;
   if(presentTrailFrame){cancelAnimationFrame(presentTrailFrame);presentTrailFrame=0;}
   if(presentTrailCtx&&presentTrail)presentTrailCtx.clearRect(0,0,TRAIL_SIZE,TRAIL_SIZE);
  }
@@ -176,26 +181,50 @@ export function makeTools(env){
  function presentPaintTrail(){
   presentTrailFrame=0;
   if(!presenting||!presentLaser||!presentTrailCtx||!presentPointer)return;
-  const now=performance.now(),ctx=presentTrailCtx,pointer=presentPointer;
-  presentTrailPoints=presentTrailPoints.filter(point=>now-point.t<TRAIL_MS);
+  const now=performance.now(),ctx=presentTrailCtx,pointer=presentPointer,ratio=presentTrailRatio;
+  // Drop expired points in place. filter() allocated a new array every frame,
+  // which at 60 fps meant 60 short-lived arrays per second for the collector.
+  let kept=0;
+  for(const point of presentTrailPoints)if(now-point.t<TRAIL_MS)presentTrailPoints[kept++]=point;
+  presentTrailPoints.length=kept;
 
   const points=presentTrailPoints;
-  const originX=pointer.x-TRAIL_SIZE/2,originY=pointer.y-TRAIL_SIZE/2;
+  // Snap the canvas origin to whole device pixels. A fractional origin makes
+  // the compositor resample the bitmap every frame, and because the phase
+  // changes as the pointer moves, the stroke edges shimmer and stair-step.
+  const originX=Math.round((pointer.x-TRAIL_SIZE/2)*ratio)/ratio;
+  const originY=Math.round((pointer.y-TRAIL_SIZE/2)*ratio)/ratio;
+  // The dot follows the pointer inside the frame, so both layers move together
+  // and neither is a frame behind the other.
+  presentLaserDot.style.opacity=1;
+  presentLaserDot.style.transform='translate3d('+pointer.x+'px,'+pointer.y+'px,0)';
   presentTrail.style.transform='translate3d('+originX+'px,'+originY+'px,0)';
-  ctx.clearRect(0,0,TRAIL_SIZE,TRAIL_SIZE);
-  let stale=0;
+  // Clear only what the last frame touched. The backing store is now the full
+  // device resolution, so wiping all of it every frame was the expensive part.
+  if(presentTrailDirty){
+   ctx.clearRect(presentTrailDirty.x,presentTrailDirty.y,presentTrailDirty.w,presentTrailDirty.h);
+   presentTrailDirty=null;
+  }
+  let stale=0,first=0,last=0;
   if(points.length>1){
    const head=points[points.length-1];
-   let first=0;
    while(first<points.length-2&&Math.hypot(points[first+1].x-pointer.x,points[first+1].y-pointer.y)>TRAIL_REACH)first++;
    const tail=points[first];
    // Once the pointer stops, let the whole streak melt away instead of just
    // retracting point by point.
    stale=Math.max(0,Math.min(1,(TRAIL_MS-(now-head.t))/420));
    ctx.lineCap='round';ctx.lineJoin='round';
+   // Straight segments between sparse samples read as corners at speed, which
+   // is the other half of the "sawtooth" look. Curve through the midpoints so
+   // the streak bends smoothly no matter how far apart the samples landed.
+   last=points.length-1;
    ctx.beginPath();
    ctx.moveTo(tail.x-originX,tail.y-originY);
-   for(let at=first+1;at<points.length;at++)ctx.lineTo(points[at].x-originX,points[at].y-originY);
+   for(let at=first+1;at<last;at++){
+    const point=points[at],next=points[at+1];
+    ctx.quadraticCurveTo(point.x-originX,point.y-originY,(point.x+next.x)/2-originX,(point.y+next.y)/2-originY);
+   }
+   ctx.lineTo(head.x-originX,head.y-originY);
    // Halo, beam, then a crisp hot core; each uses a gradient along the tail so
    // the streak fades out toward the oldest point instead of being cut off.
    ctx.globalAlpha=stale;
@@ -204,33 +233,50 @@ export function makeTools(env){
    ctx.strokeStyle=presentLaserFade(tail.x-originX,tail.y-originY,head.x-originX,head.y-originY,1,'255,96,80');ctx.lineWidth=2;ctx.stroke();
    ctx.globalAlpha=1;
   }
+  // Remember what this frame touched so the next one clears only that. The
+  // backing store is now the full device resolution, so wiping all of it every
+  // frame was the expensive part of the paint.
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  const grow=(x,y,pad)=>{
+   if(x-pad<minX)minX=x-pad;if(x+pad>maxX)maxX=x+pad;
+   if(y-pad<minY)minY=y-pad;if(y+pad>maxY)maxY=y+pad;
+  };
+  if(points.length>1)for(let at=first;at<=last;at++)grow(points[at].x,points[at].y,12);
   // A quick ripple on click confirms that the press landed before the page turns.
   if(presentPulse){
    const progress=(now-presentPulse.t)/340;
    if(progress<1){
+    const radius=6+26*progress;
     ctx.beginPath();
-    ctx.arc(presentPulse.x-originX,presentPulse.y-originY,6+26*progress,0,Math.PI*2);
+    ctx.arc(presentPulse.x-originX,presentPulse.y-originY,radius,0,Math.PI*2);
     ctx.strokeStyle='rgba(255,96,84,'+(.55*(1-progress)).toFixed(3)+')';
     ctx.lineWidth=2.6*(1-progress)+.6;
     ctx.stroke();
+    grow(presentPulse.x,presentPulse.y,radius+4);
    }else presentPulse=null;
+  }
+  if(minX<=maxX){
+   const x0=Math.max(0,minX-originX),y0=Math.max(0,minY-originY);
+   presentTrailDirty={
+    x:x0,y:y0,
+    w:Math.min(TRAIL_SIZE,maxX-originX)-x0,
+    h:Math.min(TRAIL_SIZE,maxY-originY)-y0
+   };
   }
   if((points.length&&stale>0)||presentPulse)presentTrailFrame=requestAnimationFrame(presentPaintTrail);
  }
- function presentMoveLaser(event){
+ function presentMoveLaser(x,y){
   if(!presentLaser||!presentLaserDot)return;
-  const now=performance.now(),x=event.clientX,y=event.clientY;
+  const now=performance.now();
   presentPointer={x,y};
-  presentLaserDot.style.opacity=1;
-  presentLaserDot.style.transform='translate3d('+x+'px,'+y+'px,0)';
-  // Sample the real pointer at ~120 Hz with a small distance threshold, so the
-  // path is independent of frame pacing and never lags behind the dot.
+  // Sample on distance, not on time: a distance threshold keeps the curve
+  // geometry stable regardless of how fast the device reports.
   const last=presentTrailPoints[presentTrailPoints.length-1];
-  if(!last||now-presentLastPush>=6||Math.hypot(x-last.x,y-last.y)>3){
+  if(!last||Math.hypot(x-last.x,y-last.y)>=2){
    presentTrailPoints.push({x,y,t:now});
-   presentLastPush=now;
-   if(presentTrailPoints.length>160)presentTrailPoints.splice(0,presentTrailPoints.length-160);
+   if(presentTrailPoints.length>200)presentTrailPoints.splice(0,presentTrailPoints.length-200);
   }
+  // No style writes here. The frame below applies the latest position once.
   if(!presentTrailFrame)presentTrailFrame=requestAnimationFrame(presentPaintTrail);
  }
  function presentLaserPulse(event){
@@ -271,22 +317,42 @@ export function makeTools(env){
   event.preventDefault();event.stopPropagation();
   if(event.clientX<=window.innerWidth*.22)presentPrev();else presentNext();
  }
+ // Body classes drive universal selectors (`body.present-idle * {cursor:none}`),
+ // so writing them recalculates style for every node in the document — on a long
+ // note that is milliseconds per write, and the old code wrote three classes on
+ // every throttled move. Track the state in JS and only touch the DOM when the
+ // value actually flips.
+ function presentSetBodyState(name,flag,current){
+  if(current===flag)return current;
+  document.body.classList.toggle(name,flag);
+  return flag;
+ }
  function presentOnMousemove(event){
   if(!presenting)return;
   const x=event&&typeof event.clientX==='number'?event.clientX:-1;
-  if(x>=0){
-   // Follow raw pointer updates instantly; the slower bookkeeping below is
-   // throttled so 500–1000 Hz devices don't thrash classList and timers.
-   presentMoveLaser(event);
-   const now=performance.now();
-   if(now-presentActivityTick<40)return;
-   presentActivityTick=now;
+  if(x<0)return;
+  const now=performance.now();
+  // Every hardware sample arrives in one call, so fast flicks keep their full
+  // path instead of being reduced to whatever the frame rate could carry.
+  const samples=typeof event.getCoalescedEvents==='function'?event.getCoalescedEvents():null;
+  if(samples&&samples.length){
+   for(const sample of samples)presentMoveLaser(sample.clientX,sample.clientY);
+  }else presentMoveLaser(x,event.clientY);
+  // The remaining bookkeeping only needs to run a few times a second.
+  if(now-presentActivityTick<120)return;
+  presentActivityTick=now;
+  presentEdgePrev=presentSetBodyState('present-edge-prev',x<window.innerWidth*.1,presentEdgePrev);
+  presentEdgeNext=presentSetBodyState('present-edge-next',x>window.innerWidth*.9,presentEdgeNext);
+  if(presentIdle){
+   presentIdle=false;
+   document.body.classList.remove('present-idle');
   }
-  document.body.classList.toggle('present-edge-prev',x>=0&&x<window.innerWidth*.1);
-  document.body.classList.toggle('present-edge-next',x>=0&&x>window.innerWidth*.9);
-  document.body.classList.remove('present-idle');
   clearTimeout(presentCursorTimer);
-  presentCursorTimer=setTimeout(()=>{if(presenting)document.body.classList.add('present-idle');},1800);
+  presentCursorTimer=setTimeout(()=>{
+   if(!presenting)return;
+   presentIdle=true;
+   document.body.classList.add('present-idle');
+  },1800);
  }
  function presentOnMouseleave(){if(presentLaserDot)presentLaserDot.style.opacity=0;}
  function presentOnScroll(){
@@ -330,8 +396,7 @@ export function makeTools(env){
   presenting=false;presentSections=[];presentIndex=0;presentTarget=0;
   document.removeEventListener('keydown',presentKey,true);
   document.removeEventListener('click',presentClick,true);
-  document.removeEventListener('mousemove',presentOnMousemove,true);
-  document.removeEventListener('pointerrawupdate',presentOnMousemove,true);
+  document.removeEventListener(presentMoveEvent,presentOnMousemove,true);
   document.removeEventListener('pointerdown',presentLaserPulse,true);
   document.removeEventListener('mouseleave',presentOnMouseleave,true);
   window.removeEventListener('scroll',presentOnScroll);
@@ -342,6 +407,7 @@ export function makeTools(env){
   if(presentScrollFrame)cancelAnimationFrame(presentScrollFrame);
   presentScrollFrame=0;
   presentRemoveLaser();
+  presentIdle=presentEdgePrev=presentEdgeNext=false;
   if(document.body)document.body.classList.remove('presenting','present-laser','present-idle','present-edge-prev','present-edge-next');
   document.documentElement.classList.remove('presenting');
  }
@@ -357,18 +423,17 @@ export function makeTools(env){
   presentApply();
   presentEnsureLaser();
   presentWheelAt=0;presentActivityTick=0;
+  presentIdle=presentEdgePrev=presentEdgeNext=false;
   presentSections=presentBuild(Math.max(1,Math.min(6,Number(args.split)||2)));
   presentIndex=0;presentTarget=window.scrollY;
   document.addEventListener('keydown',presentKey,true);
   document.addEventListener('click',presentClick,true);
-  document.addEventListener('mousemove',presentOnMousemove,true);
-  if(presentMoveEvent!=='mousemove')document.addEventListener(presentMoveEvent,presentOnMousemove,true);
+  document.addEventListener(presentMoveEvent,presentOnMousemove,{capture:true,passive:true});
   document.addEventListener('pointerdown',presentLaserPulse,true);
   document.addEventListener('mouseleave',presentOnMouseleave,true);
   window.addEventListener('scroll',presentOnScroll,{passive:true});
   window.addEventListener('resize',presentOnResize);
   window.addEventListener('wheel',presentWheel,{passive:false});
-  presentOnMousemove();
   presentGo(args.fromCursor?presentIndexForPos(view.state.selection.from):0);
   schedule();
   return true;
