@@ -89436,7 +89436,8 @@
   // gallery.js
   var key4 = new PluginKey("nextnotesGallery");
   var STACK_VISIBLE = 3;
-  var STACK_PEEK = 10;
+  var STACK_PEEK = 14;
+  var STACK_INSET = 4;
   function galleryPlugin(env) {
     let view2, modes = {}, local = null, playing = null, timer = 0, stage = null;
     const editable2 = () => env.canEdit() && !env.busy();
@@ -89485,14 +89486,25 @@
       }
       playing = null;
     }
+    function bindStage(group) {
+      if (stage && stage.id === group.id && stage.root.isConnected) return stage;
+      const root2 = [...view2?.dom.querySelectorAll(".gallery-slides") || []].find((el) => el.dataset.group === group.id);
+      if (!root2) return null;
+      stage = { id: group.id, root: root2, img: root2.querySelector(".gallery-slide"), counter: root2.querySelector(".gallery-counter"), dots: [...root2.querySelectorAll(".gallery-dot")] };
+      return stage;
+    }
+    function paint(group, at) {
+      const live = bindStage(group);
+      if (!live) return;
+      live.img.src = resolve(group.images[at]);
+      live.counter.textContent = at + 1 + " / " + group.images.length;
+      live.dots.forEach((dot2, i) => dot2.setAttribute("aria-current", i === at ? "true" : "false"));
+    }
     function go2(group, index2) {
       const total = group.images.length;
       const at = (index2 % total + total) % total;
       playing = { id: group.id, index: at };
-      if (stage?.id !== group.id) return at;
-      stage.img.src = resolve(group.images[at]);
-      stage.counter.textContent = at + 1 + " / " + total;
-      stage.dots.forEach((dot2, i) => dot2.setAttribute("aria-current", i === at ? "true" : "false"));
+      paint(group, at);
       return at;
     }
     function step(group, delta) {
@@ -89537,6 +89549,9 @@
       const wrap4 = document.createElement("div");
       wrap4.className = "gallery-stack";
       wrap4.style.cssText = "position:relative;display:block;width:100%;max-width:560px;margin:6px 0 8px;";
+      const deck = document.createElement("div");
+      deck.style.cssText = "position:relative;";
+      const peek3 = (STACK_VISIBLE - 1) * STACK_PEEK;
       group.images.slice(0, STACK_VISIBLE).forEach((src, index2) => {
         const img = document.createElement("img");
         img.className = "gallery-layer";
@@ -89544,12 +89559,17 @@
         img.src = resolve(src);
         img.alt = "";
         img.draggable = false;
-        img.style.cssText = "display:block;width:100%;border-radius:12px;position:" + (index2 ? "absolute" : "relative") + ";left:0;top:" + index2 * STACK_PEEK + "px;z-index:" + (3 - index2) + ";transform:scaleX(" + (1 - index2 * 0.04) + ");transform-origin:top center;" + (index2 ? "pointer-events:none;" : "");
-        wrap4.append(img);
+        if (!index2) {
+          img.style.cssText = "display:block;position:relative;width:100%;border-radius:12px;z-index:" + STACK_VISIBLE + ";";
+        } else {
+          img.style.cssText = "display:block;position:absolute;left:" + index2 * STACK_INSET + "%;width:calc(100% - " + index2 * 2 * STACK_INSET + "%);top:" + index2 * STACK_PEEK + "px;height:calc(100% - " + peek3 + "px);object-fit:cover;object-position:top center;border-radius:12px;z-index:" + (STACK_VISIBLE - index2) + ";pointer-events:none;";
+        }
+        deck.append(img);
       });
       const gap2 = document.createElement("div");
-      gap2.style.cssText = "height:" + ((STACK_VISIBLE - 1) * STACK_PEEK + 4) + "px;";
-      wrap4.append(gap2);
+      gap2.style.cssText = "height:" + peek3 + "px;";
+      deck.append(gap2);
+      wrap4.append(deck);
       const more = button("\u5C55\u5F00 " + group.images.length + " \u5F20\u56FE\u7247", "gallery-expand", () => setMode(group.id, ""));
       more.style.cssText = "display:block;margin:4px auto 0;width:max-content;max-width:100%;";
       wrap4.append(more);
@@ -89606,19 +89626,23 @@
       controls.append(auto);
       controls.append(button("\u5C55\u5F00", "gallery-chip", () => setMode(group.id, "")));
       wrap4.append(frame, controls);
+      wrap4.dataset.group = group.id;
       wrap4.addEventListener("mousedown", (event) => event.preventDefault());
       img.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
         openZoom(group, playing?.id === group.id ? playing.index : 0, img);
       });
-      stage = { id: group.id, img, counter, dots };
-      go2(group, playing?.id === group.id ? playing.index : 0);
+      const total = group.images.length;
+      const at = ((playing?.id === group.id ? playing.index : 0) % total + total) % total;
+      if (!playing || playing.id === group.id) playing = { id: group.id, index: at };
+      img.src = resolve(group.images[at]);
+      counter.textContent = at + 1 + " / " + total;
+      dots.forEach((dot2, i) => dot2.setAttribute("aria-current", i === at ? "true" : "false"));
       return Decoration.widget(group.start, wrap4, { side: -1, key: "gallery-slides-" + group.id, ignoreSelection: true });
     }
     function decorations2(state) {
       const items = [];
-      stage = null;
       for (const group of groups(state.doc)) {
         const mode = modeOf(group.id);
         for (let pos = group.start; pos < group.end; ) {
@@ -89665,7 +89689,7 @@
       setModes(value) {
         modes = value || {};
         local = null;
-        stopPlaying();
+        if (playing && modeOf(playing.id) !== "slideshow") stopPlaying();
         if (view2) view2.dispatch(view2.state.tr.setMeta(key4, "refresh"));
       },
       reset() {

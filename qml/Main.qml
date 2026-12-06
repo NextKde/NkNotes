@@ -26,6 +26,19 @@ ApplicationWindow {
     title: qsTr("笔记")
     flags: Qt.Window | Qt.FramelessWindowHint
     color: AppTheme.contentBackground
+    // Keep every default-styled control on the app palette. The Flatpak runs
+    // with QT_QPA_PLATFORMTHEME=xdgdesktopportal, whose Highlight is the
+    // desktop accent (wallpaper-derived on Plasma). Highlights in this app are
+    // the theme yellow, the same colour as the title and body selection: never
+    // the blue AppTheme accent and never the desktop accent.
+    palette.window: AppTheme.window
+    palette.windowText: AppTheme.text
+    palette.text: AppTheme.text
+    palette.buttonText: AppTheme.text
+    palette.button: AppTheme.button
+    palette.base: AppTheme.windowRaised
+    palette.highlight: tokens.primaryYellow
+    palette.highlightedText: "#222222"
     font.family: tokens.uiFontFamily
     property bool allowClose: false
     readonly property var currentNote: controller.notes.find(function(note) { return note.id === controller.selectedId && note.path === controller.path }) || ({})
