@@ -36,6 +36,11 @@ export function galleryPlugin(env){
  function resolve(src){
   try{const url=new URL(src,env.documentBase());return url.protocol==='file:'?'nkasset:'+url.pathname:url.href;}catch{return '';}
  }
+ // Widget elements are reused across rebuilds. ProseMirror re-renders the
+ // decoration set on every document change, and creating fresh elements each
+ // time replayed the entrance animation and dropped the slideshow's live
+ // nodes; handing back the same element keeps typing flicker-free.
+ const domCache=new Map();
  function setMode(id,mode){
   if(!id)return;
   const next={...modeOf(id)?{[id]:modeOf(id)}:{},[id]:mode};
@@ -95,6 +100,9 @@ export function galleryPlugin(env){
  // The bar above an expanded group. It stays visible so the fold and slideshow
   // entries are discoverable without hovering.
  function toolbar(group){
+  const cacheKey='bar:'+group.id+':'+group.images.length;
+  const cachedElement=domCache.get(cacheKey);
+  if(cachedElement)return Decoration.widget(group.start,cachedElement,{side:-1,key:'gallery-bar-'+group.id,ignoreSelection:true});
   const bar=document.createElement('div');
   bar.className='gallery-bar';bar.setAttribute('role','toolbar');
   // Inline layout: a stylesheet override must not be able to hide the entries.
@@ -104,11 +112,19 @@ export function galleryPlugin(env){
   bar.append(count);
   bar.append(button('折叠','gallery-chip',()=>setMode(group.id,'stack')));
   bar.append(button('幻灯片','gallery-chip',()=>setMode(group.id,'slideshow')));
+  domCache.set(cacheKey,bar);
   return Decoration.widget(group.start,bar,{side:-1,key:'gallery-bar-'+group.id,ignoreSelection:true});
  }
  function stack(group){
+  const cacheKey='stack:'+group.id+':'+group.images.length;
+  const cachedElement=domCache.get(cacheKey);
+  if(cachedElement)return Decoration.widget(group.start,cachedElement,{side:-1,key:'gallery-stack-'+group.id,ignoreSelection:true});
   const wrap=document.createElement('div');
-  wrap.className='gallery-stack';
+  wrap.className='gallery-stack gallery-enter';
+  // The entrance animation belongs to the first appearance. ProseMirror may
+  // re-insert a widget when text above it moves; replaying the animation there
+  // made the deck look like it was shaking on every keystroke.
+  setTimeout(()=>wrap.classList.remove('gallery-enter'),260);
   // Inline layout, because the back layers are absolutely positioned: if this
   // box stops being their containing block they escape and cover the text below.
   wrap.style.cssText='position:relative;display:block;width:100%;max-width:560px;margin:6px 0 8px;';
@@ -151,11 +167,16 @@ export function galleryPlugin(env){
    event.preventDefault();event.stopPropagation();
    openZoom(group,Number(layer.dataset.depth)||0,layer);
   });
+  domCache.set(cacheKey,wrap);
   return Decoration.widget(group.start,wrap,{side:-1,key:'gallery-stack-'+group.id,ignoreSelection:true});
  }
  function slideshow(group){
+  const cacheKey='slides:'+group.id+':'+group.images.length;
+  const cachedElement=domCache.get(cacheKey);
+  if(cachedElement)return Decoration.widget(group.start,cachedElement,{side:-1,key:'gallery-slides-'+group.id,ignoreSelection:true});
   const wrap=document.createElement('div');
-  wrap.className='gallery-slides';wrap.setAttribute('role','group');
+  wrap.className='gallery-slides gallery-enter';wrap.setAttribute('role','group');
+  setTimeout(()=>wrap.classList.remove('gallery-enter'),260);
   const frame=document.createElement('div');frame.className='gallery-stage';
   const img=document.createElement('img');img.className='gallery-slide';img.alt='';img.draggable=false;
   frame.append(img);
@@ -192,15 +213,18 @@ export function galleryPlugin(env){
   if(!playing||playing.id===group.id)playing={id:group.id,index:at};
   img.src=resolve(group.images[at]);counter.textContent=(at+1)+' / '+total;
   dots.forEach((dot,i)=>dot.setAttribute('aria-current',i===at?'true':'false'));
+  domCache.set(cacheKey,wrap);
   return Decoration.widget(group.start,wrap,{side:-1,key:'gallery-slides-'+group.id,ignoreSelection:true});
  }
  function decorations(state){
   const items=[];
+  const alive=new Set();
   // `stage` is deliberately not cleared here: a rebuild with an unchanged key
   // and position keeps the old widget DOM, and bindStage() drops a stage whose
   // element has really left the document.
   for(const group of groups(state.doc)){
    const mode=modeOf(group.id);
+   for(const kind of ['bar','stack','slides'])alive.add(kind+':'+group.id+':'+group.images.length);
    // Hidden originals keep their positions, so nothing in the document moves.
    for(let pos=group.start;pos<group.end;){
     const node=state.doc.nodeAt(pos);if(!node)break;
@@ -213,11 +237,14 @@ export function galleryPlugin(env){
    // the note is read-only.
    else items.push(toolbar(group));
   }
+  // Elements for groups that no longer exist would otherwise be kept forever.
+  for(const cacheKey of [...domCache.keys()])if(!alive.has(cacheKey))domCache.delete(cacheKey);
   return DecorationSet.create(state.doc,items);
  }
  const plugin=new Plugin({key,
   state:{init:()=>DecorationSet.empty,apply(tr,old){
    // apply receives a transaction, so read the document from it directly.
+   // Rebuilding is cheap: the elements themselves come from domCache.
    if(tr.docChanged||tr.getMeta(key))return decorations({doc:tr.doc});
    return old.map(tr.mapping,tr.doc);
   }},

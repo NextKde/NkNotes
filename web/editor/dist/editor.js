@@ -89470,6 +89470,7 @@
         return "";
       }
     }
+    const domCache = /* @__PURE__ */ new Map();
     function setMode(id3, mode) {
       if (!id3) return;
       const next = { ...modeOf(id3) ? { [id3]: modeOf(id3) } : {}, [id3]: mode };
@@ -89533,6 +89534,9 @@
       } });
     }
     function toolbar(group) {
+      const cacheKey = "bar:" + group.id + ":" + group.images.length;
+      const cachedElement = domCache.get(cacheKey);
+      if (cachedElement) return Decoration.widget(group.start, cachedElement, { side: -1, key: "gallery-bar-" + group.id, ignoreSelection: true });
       const bar = document.createElement("div");
       bar.className = "gallery-bar";
       bar.setAttribute("role", "toolbar");
@@ -89543,11 +89547,16 @@
       bar.append(count);
       bar.append(button("\u6298\u53E0", "gallery-chip", () => setMode(group.id, "stack")));
       bar.append(button("\u5E7B\u706F\u7247", "gallery-chip", () => setMode(group.id, "slideshow")));
+      domCache.set(cacheKey, bar);
       return Decoration.widget(group.start, bar, { side: -1, key: "gallery-bar-" + group.id, ignoreSelection: true });
     }
     function stack(group) {
+      const cacheKey = "stack:" + group.id + ":" + group.images.length;
+      const cachedElement = domCache.get(cacheKey);
+      if (cachedElement) return Decoration.widget(group.start, cachedElement, { side: -1, key: "gallery-stack-" + group.id, ignoreSelection: true });
       const wrap4 = document.createElement("div");
-      wrap4.className = "gallery-stack";
+      wrap4.className = "gallery-stack gallery-enter";
+      setTimeout(() => wrap4.classList.remove("gallery-enter"), 260);
       wrap4.style.cssText = "position:relative;display:block;width:100%;max-width:560px;margin:6px 0 8px;";
       const deck = document.createElement("div");
       deck.style.cssText = "position:relative;";
@@ -89581,12 +89590,17 @@
         event.stopPropagation();
         openZoom(group, Number(layer2.dataset.depth) || 0, layer2);
       });
+      domCache.set(cacheKey, wrap4);
       return Decoration.widget(group.start, wrap4, { side: -1, key: "gallery-stack-" + group.id, ignoreSelection: true });
     }
     function slideshow(group) {
+      const cacheKey = "slides:" + group.id + ":" + group.images.length;
+      const cachedElement = domCache.get(cacheKey);
+      if (cachedElement) return Decoration.widget(group.start, cachedElement, { side: -1, key: "gallery-slides-" + group.id, ignoreSelection: true });
       const wrap4 = document.createElement("div");
-      wrap4.className = "gallery-slides";
+      wrap4.className = "gallery-slides gallery-enter";
       wrap4.setAttribute("role", "group");
+      setTimeout(() => wrap4.classList.remove("gallery-enter"), 260);
       const frame = document.createElement("div");
       frame.className = "gallery-stage";
       const img = document.createElement("img");
@@ -89639,12 +89653,15 @@
       img.src = resolve(group.images[at]);
       counter.textContent = at + 1 + " / " + total;
       dots.forEach((dot2, i) => dot2.setAttribute("aria-current", i === at ? "true" : "false"));
+      domCache.set(cacheKey, wrap4);
       return Decoration.widget(group.start, wrap4, { side: -1, key: "gallery-slides-" + group.id, ignoreSelection: true });
     }
     function decorations2(state) {
       const items = [];
+      const alive = /* @__PURE__ */ new Set();
       for (const group of groups(state.doc)) {
         const mode = modeOf(group.id);
+        for (const kind of ["bar", "stack", "slides"]) alive.add(kind + ":" + group.id + ":" + group.images.length);
         for (let pos = group.start; pos < group.end; ) {
           const node2 = state.doc.nodeAt(pos);
           if (!node2) break;
@@ -89655,6 +89672,7 @@
         else if (mode === "slideshow") items.push(slideshow(group));
         else items.push(toolbar(group));
       }
+      for (const cacheKey of [...domCache.keys()]) if (!alive.has(cacheKey)) domCache.delete(cacheKey);
       return DecorationSet.create(state.doc, items);
     }
     const plugin = new Plugin({
