@@ -160,8 +160,8 @@ Item {
     }
     NotesPopover {
         id: menu; sourceItem: root.sceneItem
-        LiquidPopoverItem { text: "导入笔记…"; enabled: !root.controller.busy; onTriggered: root.importFiles() }
-        LiquidPopoverItem { text: "从文件夹收集…"; enabled: !root.controller.busy; onTriggered: root.importFolder() }
+        NotesPopoverItem { text: "导入笔记…"; enabled: !root.controller.busy; onTriggered: root.importFiles() }
+        NotesPopoverItem { text: "从文件夹收集…"; enabled: !root.controller.busy; onTriggered: root.importFolder() }
     }
     LiquidDialog {
         acceptText: "确认"; rejectText: "取消"; closeText: "关闭"

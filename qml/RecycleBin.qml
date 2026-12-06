@@ -154,12 +154,12 @@ Item {
     NotesPopover {
         id: menu; sourceItem: root.sceneItem
         property bool rowMenu: false
-        LiquidPopoverItem { text: root.selectionMode ? "取消所有选择" : "选择当前项目"; enabled: root.selectionMode || !!root.targets.length; onTriggered: { if (root.selectionMode) root.clearSelection(); else root.selected = root.targets.map(i => root.key(i)) } }
-        LiquidPopoverItem { visible: !menu.rowMenu; height: visible ? implicitHeight : 0; text: "全选当前结果"; enabled: !!root.items.length; onTriggered: root.selectAll() }
-        LiquidPopoverItem { text: "恢复所选"; enabled: !!root.targets.length && !root.targets.some(i => i.purging) && !root.controller.busy; onTriggered: root.controller.recycle("restore", root.targets) }
-        LiquidPopoverItem { text: "恢复副本"; enabled: root.targets.length === 1 && root.targets[0].kind === "note" && !root.targets[0].purging && !root.controller.busy; onTriggered: root.controller.restore(root.targets[0].token, "还原-" + Date.now() + ".md") }
-        LiquidPopoverItem { text: "永久删除所选…"; enabled: !!root.targets.length && !root.controller.busy; onTriggered: root.confirm(root.targets) }
-        LiquidPopoverItem { visible: !menu.rowMenu; height: visible ? implicitHeight : 0; text: "清空最近删除…"; enabled: !!root.items.length && !root.controller.busy; onTriggered: root.confirm(root.items) }
+        NotesPopoverItem { text: root.selectionMode ? "取消所有选择" : "选择当前项目"; enabled: root.selectionMode || !!root.targets.length; onTriggered: { if (root.selectionMode) root.clearSelection(); else root.selected = root.targets.map(i => root.key(i)) } }
+        NotesPopoverItem { visible: !menu.rowMenu; height: visible ? implicitHeight : 0; text: "全选当前结果"; enabled: !!root.items.length; onTriggered: root.selectAll() }
+        NotesPopoverItem { text: "恢复所选"; enabled: !!root.targets.length && !root.targets.some(i => i.purging) && !root.controller.busy; onTriggered: root.controller.recycle("restore", root.targets) }
+        NotesPopoverItem { text: "恢复副本"; enabled: root.targets.length === 1 && root.targets[0].kind === "note" && !root.targets[0].purging && !root.controller.busy; onTriggered: root.controller.restore(root.targets[0].token, "还原-" + Date.now() + ".md") }
+        NotesPopoverItem { text: "永久删除所选…"; enabled: !!root.targets.length && !root.controller.busy; onTriggered: root.confirm(root.targets) }
+        NotesPopoverItem { visible: !menu.rowMenu; height: visible ? implicitHeight : 0; text: "清空最近删除…"; enabled: !!root.items.length && !root.controller.busy; onTriggered: root.confirm(root.items) }
     }
     LiquidDialog {
         id: purgeDialog; title: "永久删除 " + root.reviewed.length + " 项？"; sourceItem: root.sceneItem

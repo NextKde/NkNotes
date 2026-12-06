@@ -26,6 +26,19 @@ ApplicationWindow {
     title: qsTr("笔记")
     flags: Qt.Window | Qt.FramelessWindowHint
     color: AppTheme.contentBackground
+    // Keep every default-styled control on the app palette. The Flatpak runs
+    // with QT_QPA_PLATFORMTHEME=xdgdesktopportal, whose Highlight is the
+    // desktop accent (wallpaper-derived on Plasma). Highlights in this app are
+    // the theme yellow, the same colour as the title and body selection: never
+    // the blue AppTheme accent and never the desktop accent.
+    palette.window: AppTheme.window
+    palette.windowText: AppTheme.text
+    palette.text: AppTheme.text
+    palette.buttonText: AppTheme.text
+    palette.button: AppTheme.button
+    palette.base: AppTheme.windowRaised
+    palette.highlight: tokens.primaryYellow
+    palette.highlightedText: "#222222"
     font.family: tokens.uiFontFamily
     property bool allowClose: false
     readonly property var currentNote: controller.notes.find(function(note) { return note.id === controller.selectedId && note.path === controller.path }) || ({})
@@ -1447,7 +1460,7 @@ ApplicationWindow {
         onClosed: Qt.callLater(root.restoreEditorFocus)
         Repeater {
             model: ["正文", "标题 1", "标题 2", "标题 3", "标题 4", "标题 5", "标题 6"]
-            LiquidPopoverItem {
+            NotesPopoverItem {
                 required property string modelData
                 required property int index
                 text: modelData; font.bold: session.headingLevel === index
@@ -1459,46 +1472,46 @@ ApplicationWindow {
     NotesPopover {
         id: formatMenu; anchorItem: listButton; sourceItem: readingScene
         onClosed: Qt.callLater(root.restoreEditorFocus)
-        LiquidPopoverItem { text: "项目列表"; onTriggered: root.applyFormat("bullet") }
-        LiquidPopoverItem { text: "编号列表"; onTriggered: root.applyFormat("ordered") }
-        LiquidPopoverItem { text: "任务清单"; onTriggered: root.applyFormat("task") }
-        LiquidPopoverItem { text: "勾选 / 取消勾选"; onTriggered: root.applyFormat("check") }
-        LiquidPopoverItem { text: "增加列表缩进"; enabled: root.canFormat; onTriggered: root.applyFormat("indent") }
-        LiquidPopoverItem { text: "减少列表缩进"; enabled: root.canFormat; onTriggered: root.applyFormat("outdent") }
+        NotesPopoverItem { text: "项目列表"; onTriggered: root.applyFormat("bullet") }
+        NotesPopoverItem { text: "编号列表"; onTriggered: root.applyFormat("ordered") }
+        NotesPopoverItem { text: "任务清单"; onTriggered: root.applyFormat("task") }
+        NotesPopoverItem { text: "勾选 / 取消勾选"; onTriggered: root.applyFormat("check") }
+        NotesPopoverItem { text: "增加列表缩进"; enabled: root.canFormat; onTriggered: root.applyFormat("indent") }
+        NotesPopoverItem { text: "减少列表缩进"; enabled: root.canFormat; onTriggered: root.applyFormat("outdent") }
     }
     NotesPopover {
         id: insertMenu; anchorItem: insertButton; sourceItem: readingScene
         onClosed: Qt.callLater(root.restoreEditorFocus)
-        LiquidPopoverItem { text: "图片或附件…"; enabled: root.canFormat && !controller.externalDocument; onTriggered: source.action("chooseAttachment") }
-        LiquidPopoverItem { text: "数学公式…"; enabled: root.canFormat; onTriggered: source.openTool("math", insertMenu) }
-        LiquidPopoverItem { text: "脚注"; enabled: root.canFormat; onTriggered: source.action("footnote") }
-        LiquidPopoverItem { text: "自动目录"; enabled: root.canFormat; onTriggered: source.action("insertToc") }
-        LiquidPopoverItem { text: "分隔线"; enabled: root.canFormat; onTriggered: root.applyFormat("rule") }
+        NotesPopoverItem { text: "图片或附件…"; enabled: root.canFormat && !controller.externalDocument; onTriggered: source.action("chooseAttachment") }
+        NotesPopoverItem { text: "数学公式…"; enabled: root.canFormat; onTriggered: source.openTool("math", insertMenu) }
+        NotesPopoverItem { text: "脚注"; enabled: root.canFormat; onTriggered: source.action("footnote") }
+        NotesPopoverItem { text: "自动目录"; enabled: root.canFormat; onTriggered: source.action("insertToc") }
+        NotesPopoverItem { text: "分隔线"; enabled: root.canFormat; onTriggered: root.applyFormat("rule") }
     }
     NotesPopover {
         id: tableMenu; anchorItem: tableButton; sourceItem: readingScene
         readonly property bool inTable: session.formatState.indexOf("表格") >= 0
         readonly property var tableInfo: source.editorState.table || ({row: -1, column: -1, rows: 0, columns: 0})
         onClosed: Qt.callLater(root.restoreEditorFocus)
-        LiquidPopoverItem { text: "插入三列表格"; onTriggered: root.applyFormat("table") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "在上方插入行"; onTriggered: root.applyFormat("rowBefore") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "在下方插入行"; onTriggered: root.applyFormat("rowAfter") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "在左侧插入列"; onTriggered: root.applyFormat("columnBefore") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "在右侧插入列"; onTriggered: root.applyFormat("columnAfter") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "删除当前行"; onTriggered: root.applyFormat("deleteRow") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "删除当前列"; onTriggered: root.applyFormat("deleteColumn") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "删除表格"; onTriggered: root.applyFormat("deleteTable") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "单元格左对齐"; onTriggered: root.applyFormat("alignLeft") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "单元格居中"; onTriggered: root.applyFormat("alignCenter") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "单元格右对齐"; onTriggered: root.applyFormat("alignRight") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "选择整行"; onTriggered: root.applyFormat("selectRow") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "选择整列"; onTriggered: root.applyFormat("selectColumn") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "选择整个表格"; onTriggered: root.applyFormat("selectTable") }
-        LiquidPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.row > 1; text: "上移当前行"; onTriggered: root.applyFormat("moveRowUp") }
-        LiquidPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.row > 0 && tableMenu.tableInfo.row < tableMenu.tableInfo.rows - 1; text: "下移当前行"; onTriggered: root.applyFormat("moveRowDown") }
-        LiquidPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.column > 0; text: "左移当前列"; onTriggered: root.applyFormat("moveColumnLeft") }
-        LiquidPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.column < tableMenu.tableInfo.columns - 1; text: "右移当前列"; onTriggered: root.applyFormat("moveColumnRight") }
-        LiquidPopoverItem { enabled: tableMenu.inTable; text: "退出表格"; onTriggered: root.applyFormat("exitTable") }
+        NotesPopoverItem { text: "插入三列表格"; onTriggered: root.applyFormat("table") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "在上方插入行"; onTriggered: root.applyFormat("rowBefore") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "在下方插入行"; onTriggered: root.applyFormat("rowAfter") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "在左侧插入列"; onTriggered: root.applyFormat("columnBefore") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "在右侧插入列"; onTriggered: root.applyFormat("columnAfter") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "删除当前行"; onTriggered: root.applyFormat("deleteRow") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "删除当前列"; onTriggered: root.applyFormat("deleteColumn") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "删除表格"; onTriggered: root.applyFormat("deleteTable") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "单元格左对齐"; onTriggered: root.applyFormat("alignLeft") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "单元格居中"; onTriggered: root.applyFormat("alignCenter") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "单元格右对齐"; onTriggered: root.applyFormat("alignRight") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "选择整行"; onTriggered: root.applyFormat("selectRow") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "选择整列"; onTriggered: root.applyFormat("selectColumn") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "选择整个表格"; onTriggered: root.applyFormat("selectTable") }
+        NotesPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.row > 1; text: "上移当前行"; onTriggered: root.applyFormat("moveRowUp") }
+        NotesPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.row > 0 && tableMenu.tableInfo.row < tableMenu.tableInfo.rows - 1; text: "下移当前行"; onTriggered: root.applyFormat("moveRowDown") }
+        NotesPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.column > 0; text: "左移当前列"; onTriggered: root.applyFormat("moveColumnLeft") }
+        NotesPopoverItem { enabled: tableMenu.inTable && tableMenu.tableInfo.column < tableMenu.tableInfo.columns - 1; text: "右移当前列"; onTriggered: root.applyFormat("moveColumnRight") }
+        NotesPopoverItem { enabled: tableMenu.inTable; text: "退出表格"; onTriggered: root.applyFormat("exitTable") }
     }
     NotesContentPopover {
         id: linkPanel; sourceItem: readingScene; preferredWidth: 300
@@ -1514,27 +1527,27 @@ ApplicationWindow {
     NotesPopover {
         id: actionMenu; anchorItem: moreButton; sourceItem: readingScene
         onClosed: Qt.callLater(root.restoreEditorFocus)
-        LiquidPopoverItem { text: "保存外部文件"; visible: controller.externalDocument; height: visible ? implicitHeight : 0; enabled: controller.dirty && !controller.busy; onTriggered: controller.save() }
-        LiquidPopoverItem { text: "导入为笔记…"; visible: controller.externalDocument; height: visible ? implicitHeight : 0; enabled: !controller.busy; onTriggered: controller.importExternal() }
-        LiquidPopoverItem { text: "修改笔记名称…"; enabled: !!controller.path && !controller.externalDocument && !controller.busy; onTriggered: root.askName("move", null, actionMenu) }
-        LiquidPopoverItem { text: "笔记信息…"; enabled: !!controller.path && !controller.externalDocument && !controller.busy; onTriggered: knowledgePanel.open("properties") }
-        LiquidPopoverItem { text: "分享与导出…"; enabled: !!controller.path && !controller.busy; onTriggered: outputMenu.openFromMenu(actionMenu) }
-        LiquidPopoverItem { text: session.sourceMode ? "返回正文" : "查看 Markdown 源码"; enabled: !!controller.path && !controller.busy && !session.composing && !session.webLoading; onTriggered: session.execute("sourceMode") }
+        NotesPopoverItem { text: "保存外部文件"; visible: controller.externalDocument; height: visible ? implicitHeight : 0; enabled: controller.dirty && !controller.busy; onTriggered: controller.save() }
+        NotesPopoverItem { text: "导入为笔记…"; visible: controller.externalDocument; height: visible ? implicitHeight : 0; enabled: !controller.busy; onTriggered: controller.importExternal() }
+        NotesPopoverItem { text: "修改笔记名称…"; enabled: !!controller.path && !controller.externalDocument && !controller.busy; onTriggered: root.askName("move", null, actionMenu) }
+        NotesPopoverItem { text: "笔记信息…"; enabled: !!controller.path && !controller.externalDocument && !controller.busy; onTriggered: knowledgePanel.open("properties") }
+        NotesPopoverItem { text: "分享与导出…"; enabled: !!controller.path && !controller.busy; onTriggered: outputMenu.openFromMenu(actionMenu) }
+        NotesPopoverItem { text: session.sourceMode ? "返回正文" : "查看 Markdown 源码"; enabled: !!controller.path && !controller.busy && !session.composing && !session.webLoading; onTriggered: session.execute("sourceMode") }
         MenuSeparator {}
-        LiquidPopoverItem { text: "大纲 / 折叠"; enabled: !session.sourceMode && source.webReady; onTriggered: source.openTool("outline", actionMenu) }
-        LiquidPopoverItem { text: "图片属性…"; enabled: !session.sourceMode && !!source.editorState.image; onTriggered: source.openTool("image", actionMenu) }
-        LiquidPopoverItem { text: "代码语言与复制…"; enabled: !session.sourceMode && !!source.editorState.code; onTriggered: source.openTool("code", actionMenu) }
-        LiquidPopoverItem { text: "演示模式（全屏）"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false, false) }
-        LiquidPopoverItem { text: "演示模式（窗口）"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false, true) }
-        LiquidPopoverItem { text: "附件管理…"; enabled: !session.sourceMode && !controller.externalDocument; onTriggered: source.openTool("attachments", actionMenu) }
+        NotesPopoverItem { text: "大纲 / 折叠"; enabled: !session.sourceMode && source.webReady; onTriggered: source.openTool("outline", actionMenu) }
+        NotesPopoverItem { text: "图片属性…"; enabled: !session.sourceMode && !!source.editorState.image; onTriggered: source.openTool("image", actionMenu) }
+        NotesPopoverItem { text: "代码语言与复制…"; enabled: !session.sourceMode && !!source.editorState.code; onTriggered: source.openTool("code", actionMenu) }
+        NotesPopoverItem { text: "演示模式（全屏）"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false, false) }
+        NotesPopoverItem { text: "演示模式（窗口）"; enabled: root.presentationAvailable(); onTriggered: root.startPresentation(false, true) }
+        NotesPopoverItem { text: "附件管理…"; enabled: !session.sourceMode && !controller.externalDocument; onTriggered: source.openTool("attachments", actionMenu) }
     }
     NotesPopover {
         id: outputMenu; sourceItem: readingScene; anchorItem: moreButton
         readonly property bool canRender: !!controller.path && source.webReady && !session.sourceMode && !session.composing && !session.webLoading && !controller.busy
-        LiquidPopoverItem { text: "导出为 PDF…"; enabled: outputMenu.canRender; onTriggered: source.chooseExport("pdf") }
-        LiquidPopoverItem { text: "导出为 Markdown…"; enabled: !!controller.path && !controller.externalDocument && !controller.busy; onTriggered: libraryActions.exportSelection([controller.path], "") }
-        LiquidPopoverItem { text: "导出为 HTML…"; enabled: outputMenu.canRender; onTriggered: source.chooseExport("html") }
-        LiquidPopoverItem { text: "打印…"; enabled: outputMenu.canRender; onTriggered: source.printPreview() }
+        NotesPopoverItem { text: "导出为 PDF…"; enabled: outputMenu.canRender; onTriggered: source.chooseExport("pdf") }
+        NotesPopoverItem { text: "导出为 Markdown…"; enabled: !!controller.path && !controller.externalDocument && !controller.busy; onTriggered: libraryActions.exportSelection([controller.path], "") }
+        NotesPopoverItem { text: "导出为 HTML…"; enabled: outputMenu.canRender; onTriggered: source.chooseExport("html") }
+        NotesPopoverItem { text: "打印…"; enabled: outputMenu.canRender; onTriggered: source.printPreview() }
     }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.popupsOpen && !controller.busy && !session.composing; onActivated: libraryActions.openExternalFile() }
     Shortcut { sequence: "F5"; enabled: root.presentationAvailable(); onActivated: root.startPresentation(false, false) }
