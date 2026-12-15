@@ -234,58 +234,58 @@ Item {
         property bool rowMenu: false
         readonly property bool allPinned: root.targetNotes.length > 0 && root.targetNotes.every(n => n.pinned)
         readonly property bool allFavorite: root.targetNotes.length > 0 && root.targetNotes.every(n => n.favorite)
-        LiquidPopoverItem {
+        NotesPopoverItem {
             objectName: "listViewMenuItem"
             visible: !menu.rowMenu; height: visible ? implicitHeight : 0
             text: "列表视图"; checkable: true; checked: root.viewMode === "list"
             onTriggered: root.viewModeRequested("list")
         }
-        LiquidPopoverItem {
+        NotesPopoverItem {
             objectName: "galleryViewMenuItem"
             visible: !menu.rowMenu; height: visible ? implicitHeight : 0
             text: "画廊视图"; checkable: true; checked: root.viewMode === "gallery"
             onTriggered: root.viewModeRequested("gallery")
         }
         Rectangle { visible: !menu.rowMenu; height: visible ? 1 : 0; width: parent.width; color: AppTheme.border }
-        LiquidPopoverItem {
+        NotesPopoverItem {
             objectName: "selectNotesMenuItem"
             text: root.noteSelectionMode ? "取消选择笔记" : "选择笔记"
             enabled: !root.controller.busy && (root.noteSelectionMode || root.controller.notes.length > 0)
             onTriggered: { if (root.noteSelectionMode) root.clearSelection(); else root.beginSelection("notes", menu.rowMenu ? root.targets : []) }
         }
-        LiquidPopoverItem {
+        NotesPopoverItem {
             objectName: "selectFoldersMenuItem"
             visible: !menu.rowMenu; height: visible ? implicitHeight : 0
             text: root.folderSelectionMode ? "取消选择文件夹" : "选择文件夹"
             enabled: !root.controller.busy && (root.folderSelectionMode || root.selectableFolders.length > 0)
             onTriggered: { if (root.folderSelectionMode) root.clearSelection(); else root.beginSelection("folders") }
         }
-        LiquidPopoverItem {
+        NotesPopoverItem {
             visible: !menu.rowMenu; height: visible ? implicitHeight : 0
             text: root.folderSelectionMode ? "全选子文件夹" : "全选当前结果"
             enabled: root.folderSelectionMode ? root.selectableFolders.length > 0 : root.controller.notes.length > 0
             onTriggered: root.selectAll()
         }
-        LiquidPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: menu.allPinned ? "取消置顶" : "置顶"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.perform(menu.allPinned ? "unpin" : "pin") }
-        LiquidPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: menu.allFavorite ? "取消收藏" : "收藏"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.perform(menu.allFavorite ? "unfavorite" : "favorite") }
-        LiquidPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "标签…"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: tagActions.openFromMenu(menu) }
-        LiquidPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "创建副本"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.perform("duplicate") }
-        LiquidPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "移动到文件夹…"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.moveNotes(root.targets, null, menu) }
-        LiquidPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "删除笔记…"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.deleteNotes(root.targets) }
-        LiquidPopoverItem { visible: !menu.rowMenu; height: visible ? implicitHeight : 0; text: "排序…"; onTriggered: sortActions.openFromMenu(menu) }
+        NotesPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: menu.allPinned ? "取消置顶" : "置顶"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.perform(menu.allPinned ? "unpin" : "pin") }
+        NotesPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: menu.allFavorite ? "取消收藏" : "收藏"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.perform(menu.allFavorite ? "unfavorite" : "favorite") }
+        NotesPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "标签…"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: tagActions.openFromMenu(menu) }
+        NotesPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "创建副本"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.perform("duplicate") }
+        NotesPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "移动到文件夹…"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.moveNotes(root.targets, null, menu) }
+        NotesPopoverItem { visible: menu.rowMenu; height: visible ? implicitHeight : 0; text: "删除笔记…"; enabled: root.targets.length > 0 && !root.controller.busy; onTriggered: root.deleteNotes(root.targets) }
+        NotesPopoverItem { visible: !menu.rowMenu; height: visible ? implicitHeight : 0; text: "排序…"; onTriggered: sortActions.openFromMenu(menu) }
     }
     NotesPopover {
         id: tagActions; sourceItem: root.sceneItem
-        LiquidPopoverItem { text: "添加标签…"; onTriggered: { tagsPanel.operation = "add"; tagsPanel.open() } }
-        LiquidPopoverItem { text: "移除标签…"; onTriggered: { tagsPanel.operation = "remove"; tagsPanel.open() } }
+        NotesPopoverItem { text: "添加标签…"; onTriggered: { tagsPanel.operation = "add"; tagsPanel.open() } }
+        NotesPopoverItem { text: "移除标签…"; onTriggered: { tagsPanel.operation = "remove"; tagsPanel.open() } }
     }
     NotesPopover {
         id: sortActions; sourceItem: root.sceneItem
-        LiquidPopoverItem { text: "按修改时间排序"; checkable: true; autoExclusive: true; checked: root.controller.sortKey === "modified"; onTriggered: root.controller.sortKey = "modified" }
-        LiquidPopoverItem { text: "按创建时间排序"; checkable: true; autoExclusive: true; checked: root.controller.sortKey === "created"; onTriggered: root.controller.sortKey = "created" }
-        LiquidPopoverItem { text: "按标题排序"; checkable: true; autoExclusive: true; checked: root.controller.sortKey === "title"; onTriggered: root.controller.sortKey = "title" }
-        LiquidPopoverItem { text: root.controller.sortKey === "title" ? "标题升序" : "最早在前"; checkable: true; checked: root.controller.sortAscending; onTriggered: root.controller.sortAscending = true }
-        LiquidPopoverItem { text: root.controller.sortKey === "title" ? "标题降序" : "最新在前"; checkable: true; checked: !root.controller.sortAscending; onTriggered: root.controller.sortAscending = false }
+        NotesPopoverItem { text: "按修改时间排序"; checkable: true; autoExclusive: true; checked: root.controller.sortKey === "modified"; onTriggered: root.controller.sortKey = "modified" }
+        NotesPopoverItem { text: "按创建时间排序"; checkable: true; autoExclusive: true; checked: root.controller.sortKey === "created"; onTriggered: root.controller.sortKey = "created" }
+        NotesPopoverItem { text: "按标题排序"; checkable: true; autoExclusive: true; checked: root.controller.sortKey === "title"; onTriggered: root.controller.sortKey = "title" }
+        NotesPopoverItem { text: root.controller.sortKey === "title" ? "标题升序" : "最早在前"; checkable: true; checked: root.controller.sortAscending; onTriggered: root.controller.sortAscending = true }
+        NotesPopoverItem { text: root.controller.sortKey === "title" ? "标题降序" : "最新在前"; checkable: true; checked: !root.controller.sortAscending; onTriggered: root.controller.sortAscending = false }
     }
 
     LiquidDialog {
@@ -392,7 +392,7 @@ Item {
             }
         }
     }
-    component FolderMenuItem: LiquidPopoverItem {
+    component FolderMenuItem: NotesPopoverItem {
         id: folderItem
         property string leadingIconName: ""
         // A 14px icon and 6px gap, reserved on every folder-menu row.
