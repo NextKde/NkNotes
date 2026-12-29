@@ -30,13 +30,15 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive --assumeyes flathub org.kde.Sdk//6.11 org.kde.Platform//6.11 io.qt.qtwebengine.BaseApp//6.11
       - name: Pin source and record environment
+        env:
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
           mkdir -p tmp/evidence dist
           python3 - <<'PY'
           import json, os, subprocess
           from pathlib import Path
           manifest = json.loads(Path('packaging/flatpak/org.nextks.notes.json').read_text())
-          manifest['modules'][-1]['sources'] = [{'type': 'git', 'url': 'https://github.com/NextKde/NkNotes.git', 'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}]
+          manifest['modules'][-1]['sources'] = [{'type': 'git', 'url': f"https://github.com/{os.environ['SOURCE_REPO']}.git", 'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}]
           Path('tmp/org.nextks.notes.json').write_text(json.dumps(manifest, indent=2) + '\n')
           environment = {'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}
           for name, ref in (('Platform', 'org.kde.Platform/${{ matrix.arch }}/6.11'), ('Sdk', 'org.kde.Sdk/${{ matrix.arch }}/6.11'), ('WebEngine', 'io.qt.qtwebengine.BaseApp/${{ matrix.arch }}/6.11')):
