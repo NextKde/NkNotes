@@ -12,6 +12,7 @@ if(NOT EXISTS "${KOS_UI_SOURCE_DIR}/shared/qml/CMakeLists.txt")
     message(FATAL_ERROR "Initialize submodules or explicitly set KOS_UI_SOURCE_DIR")
 endif()
 add_subdirectory("${KOS_UI_SOURCE_DIR}/shared/qml" kos-ui)
+include("${KOS_UI_SOURCE_DIR}/shared/platform/sidebar/KosSidebarBlur.cmake")
 qt_add_library(nextnotes-storage STATIC
     src/storage/MarkdownFile.cpp src/storage/MarkdownFile.h
     src/storage/NotesRepository.cpp src/storage/NotesRepository.h
@@ -23,6 +24,7 @@ qt_add_executable(nextnotes src/main.cpp src/EditorSession.cpp src/EditorSession
 target_sources(nextnotes PRIVATE src/EditorRenderLifecycle.cpp src/EditorRenderLifecycle.h)
 qt_add_qml_module(nextnotes URI NextNotes VERSION 1.0 RESOURCE_PREFIX /qt/qml
     QML_FILES qml/FolderBrowser.qml qml/NotesBrowser.qml qml/NotesSelectionBox.qml qml/FolderIcons.js qml/PopupPlacement.js qml/NotesPopover.qml qml/NotesContentPopover.qml qml/NotesSettings.qml qml/NotesFilePicker.qml qml/LibraryActions.qml qml/NotesWindowControls.qml qml/KnowledgePanel.qml qml/RecycleBin.qml qml/Main.qml qml/NoteNameEditor.qml qml/NotesOrganizer.qml qml/SourceEditor.qml qml/EditorTools.qml qml/CommandRegistry.qml qml/NotesTokens.qml qml/NotesPopoverItem.qml qml/NoteReadingView.qml)
+kos_add_sidebar_blur(nextnotes)
 qt_add_resources(nextnotes window-controls PREFIX /nextnotes/platform BASE qml FILES qml/NativeWindowControls.qml)
 qt_add_resources(nextnotes app-icon PREFIX /nextnotes/icons BASE packaging FILES packaging/org.nextks.notes.svg)
 file(GLOB_RECURSE EDITOR_ASSETS CONFIGURE_DEPENDS web/editor/dist/* web/editor/vendor/*)

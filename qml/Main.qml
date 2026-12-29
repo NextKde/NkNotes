@@ -25,7 +25,22 @@ ApplicationWindow {
     visible: true
     title: qsTr("笔记")
     flags: Qt.Window | Qt.FramelessWindowHint
-    color: AppTheme.contentBackground
+    color: "transparent"
+    // One continuous background spans the header and the folder navigation.
+    // Notes stop at the divider, so no editor capture belongs to this surface.
+    background: Item {
+        LiquidSidebarSurface {
+            id: sidebarSurface
+            objectName: "notesSidebarSurface"
+            width: root.showSidebar && !root.presenting ? root.sidebarWidth : 0
+            height: parent.height
+            visible: width > 0
+            enabled: AppTheme.materialMode !== "solid"
+            surfaceColor: tokens.sidebarBackground
+            backdrop: null
+            nativeBlur: KosSidebarBlur {}
+        }
+    }
     // Keep every default-styled control on the app palette. The Flatpak runs
     // with QT_QPA_PLATFORMTHEME=xdgdesktopportal, whose Highlight is the
     // desktop accent (wallpaper-derived on Plasma). Highlights in this app are
@@ -591,7 +606,11 @@ ApplicationWindow {
         id: mainHeader
         visible: !root.presenting
         height: tokens.toolbarHeight
-        Rectangle { visible: root.showSidebar; width: root.sidebarWidth; height: parent.height; color: tokens.sidebarBackground }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: sidebarSurface.width
+            color: AppTheme.contentBackground
+        }
         Rectangle {
             visible: root.showList && root.editorX < root.width
             x: root.editorX - width; width: 1; height: parent.height
@@ -818,7 +837,11 @@ ApplicationWindow {
         id: readingScene
         anchors.fill: parent
         z: root.presenting ? 1000 : 0
-        Rectangle { anchors.fill: parent; color: AppTheme.contentBackground }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: sidebarSurface.width
+            color: AppTheme.contentBackground
+        }
         SourceEditor {
             id: source
             session: root.session; controller: root.controller
@@ -989,8 +1012,6 @@ ApplicationWindow {
         x: 0; y: 0; height: parent.height; width: root.sidebarWidth
         expanded: root.showSidebar; expandedWidth: root.sidebarWidth
         floating: false; surfaceColor: "transparent"
-        Rectangle { anchors.fill: parent; color: tokens.sidebarBackground }
-        // No distinct content underneath the sidebar: use the specified opaque fallback.
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 12; spacing: 8
             Label { text: "视图"; color: AppTheme.mutedText; font.pixelSize: 11; font.weight: Font.DemiBold; Layout.leftMargin: 4; Layout.topMargin: 12; Layout.bottomMargin: 2 }
