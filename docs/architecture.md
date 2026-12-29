@@ -70,11 +70,11 @@ EditorSession 包装 QQuickTextDocument 的 QTextDocument；同一纯文本 Mark
 
 ## 三栏与关键浮层设计
 
-主窗口建议 1120×740，侧栏 208、列表 276，正文区域占余宽；SourceEditor 使用 NotesTokens.readingWidth 将正文阅读栏上限设为 720，并以对称内边距居中，窄窗口保持两侧至少 28 的留白后随可用宽度收缩。680 最小宽下收起侧栏，保留列表与可编辑正文。尺寸属于应用初始令牌，集中在 NotesTokens；不是 Apple 官方数值。当前是静态单会话布局，无假笔记库、无持久化状态。可拖动分栏、窗口布局恢复与关联检查器由 M1/后续阶段补充。
+主窗口沿用 NotesTokens 的 1360 × 800 初始尺寸，优先恢复已保存布局。文件夹侧栏默认宽 224，可拖动至 180–260。笔记列表默认宽 285，编辑区最小宽 720。空间不足时按原有三栏规则收起导航。
 
-主窗口使用 ApplicationWindow + KosWindowControls + KosWindowResizeHandles。动作声明为 maximize/minimize/close，真实位置由组件布局产生；未接入平台适配器，保持客户端回退。顶部无额外圆角悬浮卡片。正文与列表为普通材质；侧栏当前未接入有效下层采样，按共享规范使用 100% 不透明的贴边普通背景，无模糊采样，减少透明度和软件渲染时同样保持实心，前景不变。
+主窗口使用 ApplicationWindow、NotesWindowControls 和 KosWindowResizeHandles。窗口控件沿用原有的平台接管与客户端回退逻辑。顶栏和正文在侧栏右侧使用不透明底色，侧栏与窗口左边缘连续贴合。仅当原生模糊可用时，侧栏底色在浅色主题使用 90% 不透明度，深色主题使用 92%。导航文字与图标保持不透明。收起侧栏或进入演示时，侧栏背景宽度归零。
 
-顶部命令在当前原型中与滚动正文没有重叠，无需切换成覆盖式玻璃标题栏。轻档液态操作按钮与格式 LiquidPopover 采样 readingScene（正文与普通背景），两个 KosToolTip 显式绑定同源 readingBackdrop；消费者、采样器和 Overlay 弹层均不在源树内。弹层使用一层共享液态外壳和普通 LiquidPopoverItem，Esc/菜单键盘导航沿用共享控件。缺失纹理和减少透明度由共享组件回退。没有壁纸复制、桌面采样或 KWin 请求。
+顶部命令在当前原型中与滚动正文没有重叠，无需切换成覆盖式玻璃标题栏。轻档液态操作按钮与格式 LiquidPopover 采样 readingScene（正文与普通背景），两个 KosToolTip 显式绑定同源 readingBackdrop；消费者、采样器和 Overlay 弹层均不在源树内。弹层使用一层共享液态外壳和普通 LiquidPopoverItem，Esc/菜单键盘导航沿用共享控件。缺失纹理和减少透明度由共享组件回退。侧栏不复制壁纸或采样桌面。可选的 KWin 区域模糊由合成器处理。
 
 后续选区工具条锚定 selectionRect，若与输入法候选或选区相交则调整到选区上/下方；无法获得候选几何时组合输入阶段隐藏。链接/重命名使用 LiquidContentPopover 的独立草稿与提交；破坏性确认用 LiquidDialog。当前仅格式选择器已实现，其余是设计计划。
 
@@ -86,7 +86,7 @@ EditorSession 包装 QQuickTextDocument 的 QTextDocument；同一纯文本 Mark
 | --- | --- | --- |
 | KosApplicationWindow | 内置 Ctrl+B 侧栏行为 | 本工程自定义宿主，复用共享窗口控件 |
 | KosAppWindow | 固定提交不存在，本地旁仓新增未提交 | 不依赖、不复制 |
-| KosSidebar | 负责布局/动画，不自动背景模糊 | 普通贴边背景，当前无正文在侧栏下滚动；覆盖场景后续组合真实采样 |
+| KosSidebar | 负责导航布局 | LiquidSidebarSurface 跨越顶栏与文件夹导航，KosSidebarBlur 仅请求可见侧栏区域的原生模糊。正文在分隔线处截止，侧栏不采样正文。 |
 | KosTextArea | 普通主题文本域 | 不称作 Markdown 内核；原型直接 TextArea + EditorSession |
 | VectorIcon | 有 bold、undo、folder、panelLeft、editRounded、plus 等；缺少 link、table、italic、redo、note 等专用名称 | 当前采用明确文字按钮，不用字体符号；后续先在共享库补齐向量图标 |
 | 文档核心 | EditorSession 已有选区/事务入口 | MarkdownEngine 增量解析独立模块，带 revision 的后台结果应用 |
@@ -182,7 +182,7 @@ NotesController 单缓冲会话以 requestId、library、generation、document e
 
 仓库 search 新操作在 worker 执行扫描与 UTF-16 子串定位，支持 query、filter=all/favorite/folder:relative，返回 notes（summary/match）、allNotes、folders 与 duplicateIds。摘要和标题纯文本展示；正文命中位置可直接映射 Qt TextArea UTF-16 光标。列表排序按文件系统修改时间降序。全库搜索与 UI 没有文件 IO，同步的字符串筛选在 worker；当前仍为每次全扫描，规模性能未知。documentResult 新增 id 便于读完后稳定选择。重复 ID 显式警告、列表按 ID+路径区分，位置缓存对重复 ID 加路径区分；仓库的拒绝覆盖规则保持。
 
-工作区通过 QSettings 保存窗口大小、导航/栏宽、字号/外观、每库每稳定 ID 的光标/滚动（无 ID 或重复 ID 使用路径回退）。文件夹侧栏使用 KosSidebar，缺少真实下层细节时选用规定的不透明普通回退；液态控件及浮层采样 readingScene，独立于消费组件和采样器。正文不被顶部工具栏覆盖，顶部保持普通连续底色。窄窗口单列切换列表/正文；三栏分界可拖动，库导航在窄窗口仍有文件夹面板。所有快捷键集中在 CommandRegistry，格式只在正文焦点生效，弹层和 IME 隔离。
+工作区通过 QSettings 保存窗口大小、导航/栏宽、字号/外观、每库每稳定 ID 的光标/滚动（无 ID 或重复 ID 使用路径回退）。文件夹侧栏沿用 KosSidebar，背景使用 LiquidSidebarSurface。模糊不可用、减少透明或软件渲染时回退为实色。工具栏及浮层仍采样独立的 readingScene。正文不被顶部工具栏覆盖，顶部保持普通连续底色。窄窗口单列切换列表/正文；三栏分界可拖动，库导航在窄窗口仍有文件夹面板。所有快捷键集中在 CommandRegistry，格式只在正文焦点生效，弹层和 IME 隔离。
 
 恢复中心把 commits 的 journal 与 intent（包括绝对 staging 路径、基线和新摘要）显示为可选择复制文本，并提供文件管理器定位 .nextnotes 入口。明确解释交换前后 staging 身份不同，保留双方且不自动清理；这不是完整历史浏览/比较器。原路径无法恢复时可改用根目录新文件名，仍遵循 ID 与不覆盖检查。
 

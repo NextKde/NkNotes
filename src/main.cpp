@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QQuickWindow>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QCommandLineParser>
@@ -97,6 +98,7 @@ int main(int argc, char **argv) {
     QWebEngineUrlScheme::registerScheme(assetScheme);
     QtWebEngineQuick::initialize();
     QGuiApplication app(argc, argv);
+    QQuickWindow::setDefaultAlphaBuffer(true);
     qmlRegisterType<EditorRenderLifecycle>("NextNotes.Editor", 1, 0, "EditorRenderLifecycle");
     app.setOrganizationName("NextKde");
     app.setApplicationName("NextNotes");
