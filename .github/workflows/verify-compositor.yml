@@ -56,7 +56,8 @@ jobs:
       - name: Build the pinned bridge for the disposable compositor
         run: |
           set -eu
-          sudo apt-get install -y --no-install-recommends kwin-dev kwin-wayland breeze libkdecorations3-dev \
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends \
+            kwin-dev kwin-wayland kwin-style-breeze kde-style-breeze breeze-cursor-theme kf6-breeze-icon-theme libkdecorations3-dev \
             extra-cmake-modules libdrm-dev libwayland-dev libxkbcommon-dev libepoxy-dev libqt6opengl6-dev qt6-base-private-dev \
             cmake ninja-build g++ libgl1-mesa-dri python3-gi gir1.2-flatpak-1.0 dbus-x11 qdbus-qt6 xvfb xauth kde-spectacle libkf6service-bin python3-pil flatpak fonts-noto-cjk
           # Let KService discover Spectacle through the distribution's Plasma menu.
