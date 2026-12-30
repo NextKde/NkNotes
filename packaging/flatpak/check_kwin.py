@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import time
 
+from PIL import Image
+
 APP = "org.nextks.notes"
 out = Path("tmp/controls").resolve()
 out.mkdir(parents=True)
@@ -20,7 +22,28 @@ shutil.copy2(Path("tmp/bridge/kos_bridge.so"), plugins)
 sock = f"wayland-controls-{os.getpid()}"
 qdbus = shutil.which("qdbus6") or shutil.which("qdbus-qt6") or "/usr/lib/qt6/bin/qdbus"
 env = dict(os.environ, XDG_CONFIG_HOME=str(config), QT_PLUGIN_PATH=str(out / "plugins"),
-           LIBGL_ALWAYS_SOFTWARE="1", QT_LOGGING_RULES="kwin_core.debug=true")
+           LIBGL_ALWAYS_SOFTWARE="1", KWIN_COMPOSE="O2", XDG_MENU_PREFIX="plasma-", XDG_CONFIG_DIRS=str(Path("tmp/menu/etc/xdg").resolve()) + ":/etc/xdg",
+           XDG_CURRENT_DESKTOP="KDE", QT_LOGGING_RULES="kwin_core.debug=true;KWIN_UTILS.debug=true")
+
+
+def check_pixels(capture, painted):
+    with Image.open(capture) as image:
+        screen = image.convert("RGB")
+    active = [w for w in painted if w.get("active")]
+    if len(active) != 1:
+        raise RuntimeError("The active window and its control slot are required")
+    # Reference colors from the pinned bridge's renderCooperativeLight().
+    palette = ((255, 95, 87), (254, 188, 46), (40, 200, 64))
+    dots = [rect for rect in active[0]["buttons"] if min(rect[2:]) > 0]
+    if not dots:
+        raise RuntimeError("Missing active control geometry")
+    for x, y, width, height in dots:
+        area = screen.crop((round(x), round(y), round(x + width), round(y + height)))
+        colors = area.getdata()
+        if not any(sum(max(abs(c - v) for c, v in zip(pixel, color)) < 22
+                       for pixel in colors) > width * height * .12 for color in palette):
+            raise RuntimeError(f"No visible control at {x},{y}")
+    print("Verified compositor pixels of all active control slots", len(dots))
 
 
 def check_window(scenario):
@@ -40,9 +63,20 @@ def check_window(scenario):
                            and not w.get("background") and not w.get("sampling")]
                 if len(painted) >= 1:
                     print("Confirmed KWin cooperative rendering", scenario, [w["localRect"] for w in painted])
-                    time.sleep(.3)
-                    subprocess.run(["import", "-window", "root", str(out / f"{scenario}-kwin.png")],
-                                   check=True, timeout=10)
+                    time.sleep(1.7)
+                    stable = subprocess.check_output([qdbus, "org.kde.KWin", "/Effects",
+                                                      "org.kde.kwin.Effects.debug", "kos_bridge",
+                                                      "window-controls"], timeout=5)
+                    painted = [w for w in json.loads(stable)["windows"] if w.get("painted")
+                               and w.get("cooperative") and not w.get("background") and not w.get("sampling")]
+                    capture = out / f"{scenario}-kwin.png"
+                    capture_env = dict(os.environ, WAYLAND_DISPLAY=sock, XDG_SESSION_TYPE="wayland",
+                                       XDG_CURRENT_DESKTOP="KDE", QT_QPA_PLATFORM="wayland")
+                    subprocess.run(["spectacle", "-b", "-n", "-f", "-o", str(capture)],
+                                   env=capture_env, check=True, timeout=20)
+                    if not capture.is_file() or capture.stat().st_size < 9000:
+                        raise RuntimeError("Missing composited screen")
+                    check_pixels(capture, painted)
                     break
             time.sleep(.15)
         else:
@@ -55,7 +89,8 @@ def check_window(scenario):
             proc.wait(timeout=20)
 
 
-kwin = subprocess.Popen(["kwin_wayland", "--x11-display", os.environ["DISPLAY"], "--socket", sock,
+subprocess.run(["kbuildsycoca6", "--noincremental"], env=env, check=True, timeout=30)
+kwin = subprocess.Popen(["kwin_wayland", "--virtual", "--socket", sock,
                          "--width", "1520", "--height", "1040", "--no-lockscreen",
                          "--no-global-shortcuts", "--no-kactivities"], env=env)
 try:
