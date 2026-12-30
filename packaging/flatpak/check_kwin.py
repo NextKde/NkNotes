@@ -29,6 +29,8 @@ env = dict(os.environ, XDG_CONFIG_HOME=str(config), QT_PLUGIN_PATH=str(out / "pl
 def check_pixels(capture, painted):
     with Image.open(capture) as image:
         screen = image.convert("RGB")
+    if sum(screen.convert("L").histogram()[20:]) < 60000:
+        raise RuntimeError("No visible application content in the composited screen")
     active = [w for w in painted if w.get("active")]
     if len(active) != 1:
         raise RuntimeError("The active window and its control slot are required")
@@ -48,7 +50,9 @@ def check_pixels(capture, painted):
 
 def check_window(scenario):
     args = ["flatpak", "run", "--unshare=network", "--env=QT_QPA_PLATFORM=wayland",
-            "--env=LIBGL_ALWAYS_SOFTWARE=1", "--env=QT_QUICK_BACKEND=software", APP]
+            "--env=LIBGL_ALWAYS_SOFTWARE=1", "--env=QSG_RHI_BACKEND=opengl",
+            "--env=QSG_INFO=1", "--env=QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu --disable-dev-shm-usage",
+            APP]
     proc = subprocess.Popen(args, env=dict(os.environ, WAYLAND_DISPLAY=sock))
     try:
         end = time.monotonic() + 50
