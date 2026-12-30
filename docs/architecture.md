@@ -8,11 +8,11 @@
 
 2026-11-05 标题栏补充：可见名称统一为“笔记”。搜索沿用邮件应用的宽窄模式：宽窗口显示 160px 输入框，窄窗口收起为按钮，点击或 Ctrl+Shift+F 展开；与首个窗口圆点的实际布局保持 10px 间距，缩窄窗口保留查询。正文／列表的分隔线贯穿标题栏。
 
-`NotesWindowControls.qml` 使用固定 Kos.Ui 版本的 `buttonLayout`／`externalDrawing`，可选加载应用内 `NativeWindowControls.qml`（`Kos.SurfaceShape.WindowControlSlot`）。只有宿主确认接管后隐藏客户端按钮；服务失效或模块缺失立即保留／恢复回退。不修改共享组件，也不新增桌面全局开关。
+主窗口使用公共 `KosWindowControlsHost` 和随包提供的可选 `Kos.SurfaceShape.WindowControlSlot`。按钮位置来自 `buttonLayout`，只有平台确认接管后才停止客户端绘制和响应点击。服务中断会恢复客户端按钮。侧栏通过 Wayland 协议发现区域模糊能力，无需查询 KWin 的会话总线服务。缺少支持或减少透明时使用实色，正文始终不透明。
 
 VM 验证：`notes-chrome` 覆盖实际按钮几何、重排／删除、三／一／零按钮、模拟接管与服务失效、原生模块缺失和按钮动作。原生 UI 检查覆盖 540／1180／1440px 窗口、160px 搜索宽度、10px 间距、中文过滤、清空、缩放保留查询、快捷键和 Escape。VM 旧模块缺少适配类型；在隔离目录构建当前平台模块后加载成功，但 VM KWin 未提供接管协议（supported=false），因此不宣称真实合成器接管验收。该轮记录已清理，未保留在仓库内。
 
-工作目录为 NkNotes，工程暂用 NextNotes，程序名 nextnotes，尚未冻结发布用应用标识。独立 Qt 6.8+ C++17 / Qt Quick 宿主；不依赖 Quickshell、KWin 或 NextKde 服务。默认共享依赖为 Git 子模块 `third_party/nextkdeAppDemo`，上游 https://github.com/NextKde/nextkdeAppDemo.git，精确提交 `608847c9231121b888f11c4e5f84850ac95deda4`。不使用旁边组件工作区的未提交 API。
+工作目录为 NkNotes，工程暂用 NextNotes，程序名 nextnotes，尚未冻结发布用应用标识。独立 Qt 6.8+ C++17 / Qt Quick 宿主；不依赖 Quickshell、KWin 或 NextKde 服务。默认共享依赖为 Git 子模块 `third_party/nextkdeAppDemo`，上游 https://github.com/NextKde/nextkdeAppDemo.git，精确提交 `6650680b0731a1322dfbd8dbff195772566f148e`。不使用旁边组件工作区的未提交 API。
 
 CMake 链接 Kos::Ui 与 Kos::UiPlugin，QML 使用 Kos.Ui。开发覆盖仅通过 KOS_UI_SOURCE_DIR 显式提供；正式构建不得使用任意未固定的本地覆盖。Qt 开发依赖：Core、Gui、Qml、Quick、QuickControls2、QuickDialogs2、Svg。运行环境还需 QtQuick.Layouts、QtQuick.Window、QtQuick.Effects、QtQuick.Dialogs 和 Qt5Compat.GraphicalEffects QML 模块及 SVG 图像插件。保留上游 LICENSE / NOTICE.md 和预编译 QSB，不重新烘焙 Shader。
 
@@ -72,7 +72,7 @@ EditorSession 包装 QQuickTextDocument 的 QTextDocument；同一纯文本 Mark
 
 主窗口沿用 NotesTokens 的 1360 × 800 初始尺寸，优先恢复已保存布局。文件夹侧栏默认宽 224，可拖动至 180–260。笔记列表默认宽 285，编辑区最小宽 720。空间不足时按原有三栏规则收起导航。
 
-主窗口使用 ApplicationWindow、NotesWindowControls 和 KosWindowResizeHandles。窗口控件沿用原有的平台接管与客户端回退逻辑。顶栏和正文在侧栏右侧使用不透明底色，侧栏与窗口左边缘连续贴合。仅当原生模糊可用时，侧栏底色在浅色主题使用 90% 不透明度，深色主题使用 92%。导航文字与图标保持不透明。收起侧栏或进入演示时，侧栏背景宽度归零。
+主窗口使用 ApplicationWindow、KosWindowControlsHost 和 KosWindowResizeHandles。窗口控件沿用原有的平台接管与客户端回退逻辑。顶栏和正文在侧栏右侧使用不透明底色，侧栏与窗口左边缘连续贴合。仅当原生模糊可用时，侧栏底色在浅色主题使用 90% 不透明度，深色主题使用 92%。导航文字与图标保持不透明。收起侧栏或进入演示时，侧栏背景宽度归零。
 
 顶部命令在当前原型中与滚动正文没有重叠，无需切换成覆盖式玻璃标题栏。轻档液态操作按钮与格式 LiquidPopover 采样 readingScene（正文与普通背景），两个 KosToolTip 显式绑定同源 readingBackdrop；消费者、采样器和 Overlay 弹层均不在源树内。弹层使用一层共享液态外壳和普通 LiquidPopoverItem，Esc/菜单键盘导航沿用共享控件。缺失纹理和减少透明度由共享组件回退。侧栏不复制壁纸或采样桌面。可选的 KWin 区域模糊由合成器处理。
 

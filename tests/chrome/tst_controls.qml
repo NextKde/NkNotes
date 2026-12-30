@@ -29,11 +29,16 @@ TestCase {
             property bool hoverGlyphs: false
         }
     }
-    Component { id: controlComponent; NotesWindowControls { targetWindow: target; maximizeMode: true; circleSize: 14; buttonWidth: 22; buttonHeight: 22; spacing: 6 } }
+    Component { id: controlComponent; KosWindowControlsHost { targetWindow: target } }
     function test_takeover_layout_and_service_loss() {
         const controls = createTemporaryObject(controlComponent, testCase, {platformComponent: platformMock})
         tryCompare(controls, "width", 78)
         compare(controls.buttonLayout.length, 3)
+        compare(controls.platformSlot.target, controls)
+        verify(controls.platformReady)
+        compare(controls.hoverGlyphs, false)
+        controls.platformSlot.hoverGlyphs = true
+        compare(controls.hoverGlyphs, true)
         for (let i = 0; i < 3; ++i) {
             const rect = controls.buttonLayout[i]
             compare(rect.action, ["maximize", "minimize", "close"][i])

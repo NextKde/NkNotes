@@ -824,10 +824,9 @@ ApplicationWindow {
                 }
             }
         }
-        NotesWindowControls {
+        KosWindowControlsHost {
             id: windowControls
-            targetWindow: root; actions: ["maximize", "minimize", "close"]; maximizeMode: true
-            circleSize: 14; buttonWidth: 22; buttonHeight: 22; spacing: 6
+            targetWindow: root; actions: ["maximize", "minimize", "close"]
             anchors.right: parent.right; anchors.rightMargin: 10.5; anchors.verticalCenter: parent.verticalCenter
         }
     }
