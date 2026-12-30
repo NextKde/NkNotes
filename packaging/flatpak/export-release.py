@@ -28,13 +28,14 @@ def main():
     args.add_argument("--repo", required=True)
     args.add_argument("--output", required=True)
     args.add_argument("--revision", required=True)
+    args.add_argument("--arch", choices=("x86_64", "aarch64"), default="x86_64")
     options = args.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", options.revision):
         raise SystemExit("Expected an immutable Git revision")
     version = Path("VERSION").read_text().strip()
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
         raise SystemExit("Invalid release version")
-    app_id, arch = "org.nextks.notes", "x86_64"
+    app_id, arch = "org.nextks.notes", options.arch
     ref = f"app/{app_id}/{arch}/stable"
     target = Path(options.output)
     target.mkdir(parents=True, exist_ok=True)
@@ -56,7 +57,7 @@ def main():
         raise SystemExit("Bundle must not embed online repository URLs")
     config = configparser.ConfigParser(interpolation=None)
     config.read_string(metadata.decode())
-    if config["Application"]["runtime"] != "org.kde.Platform/x86_64/6.11":
+    if config["Application"]["runtime"] != f"org.kde.Platform/{arch}/6.11":
         raise SystemExit("Unexpected runtime")
     required = [s for s in config.sections() if s.startswith("Extension ")
                 and not config.getboolean(s, "autodelete", fallback=False)]
@@ -72,7 +73,7 @@ def main():
                    "metadata": base64.b64encode(metadata).decode(),
                    "metadataSha256": hashlib.sha256(metadata).hexdigest(),
                    "installedSize": installed_size,
-                   "runtime": {"ref": "runtime/org.kde.Platform/x86_64/6.11"},
+                   "runtime": {"ref": f"runtime/org.kde.Platform/{arch}/6.11"},
                    "requiredExtensions": []}}}
     (target / f"{app_id}.flatpak-release.json").write_text(json.dumps(release, indent=2) + "\n")
     (target / f"{app_id}.flatpak-metadata.ini").write_bytes(metadata)

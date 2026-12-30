@@ -1,7 +1,7 @@
 # NextNotes Flatpak
 
 Application ID: `org.nextks.notes`; executable: `nextnotes`; branch: `stable`.
-The first supported architecture is `x86_64`. The app shares
+CI builds `x86_64` and `aarch64` natively. The app shares
 `org.kde.Platform//6.11` with KOS Apps and builds with the matching `org.kde.Sdk`.
 Core Qt libraries are supplied by the shared runtime. The editor additionally
 needs QtWebEngine, absent from that runtime; `io.qt.qtwebengine.BaseApp//6.11`
@@ -19,7 +19,7 @@ process cannot leave a false live-PID lock when the next sandbox reuses its PID.
 Reinstall acceptance creates another note after reopening, not merely checking
 that the old database file exists. No test or graphical acceptance runs on the developer host.
 
-The resulting `nextnotes-flatpak-x86_64` artifact contains the application and
+Each `nextnotes-flatpak-<arch>` artifact contains the application and
 Sources bundles, a schema-2 `org.nextks.notes.flatpak-release.json`, byte-exact
 metadata, environment evidence, and SHA256SUMS. The manifest is read back from
 the final bundle with libflatpak; neither online origin nor runtime repository
@@ -54,3 +54,10 @@ reserve actual button geometry; client controls disappear only after KWin
 acknowledges takeover. Desktops without this protocol retain working controls.
 Release acceptance must exercise the actual bundle under a cooperating Wayland
 compositor; an X11 smoke test alone does not establish decoration ownership.
+
+## Multi-architecture releases
+
+Keep each architecture’s output in a separate directory. For one release,
+check that app ID, version and revision match, then combine both entries in
+`bundles` before signing the final manifest or submitting it to the catalog.
+A single runner produces only its own architecture’s manifest.

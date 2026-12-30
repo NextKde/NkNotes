@@ -10,7 +10,11 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -20,21 +24,24 @@ jobs:
           persist-credentials: false
       - name: Provision isolated SDK and runtime
         run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder ostree python3-gi gir1.2-flatpak-1.0 xvfb xdotool dbus-x11 imagemagick
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive --assumeyes flathub org.kde.Sdk//6.11 org.kde.Platform//6.11 io.qt.qtwebengine.BaseApp//6.11
       - name: Pin source and record environment
+        env:
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
           mkdir -p tmp/evidence dist
           python3 - <<'PY'
           import json, os, subprocess
           from pathlib import Path
           manifest = json.loads(Path('packaging/flatpak/org.nextks.notes.json').read_text())
-          manifest['modules'][-1]['sources'] = [{'type': 'git', 'url': 'https://github.com/NextKde/NkNotes.git', 'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}]
+          manifest['modules'][-1]['sources'] = [{'type': 'git', 'url': f"https://github.com/{os.environ['SOURCE_REPO']}.git", 'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}]
           Path('tmp/org.nextks.notes.json').write_text(json.dumps(manifest, indent=2) + '\n')
           environment = {'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}
-          for name, ref in (('Platform', 'org.kde.Platform/x86_64/6.11'), ('Sdk', 'org.kde.Sdk/x86_64/6.11'), ('WebEngine', 'io.qt.qtwebengine.BaseApp/x86_64/6.11')):
+          for name, ref in (('Platform', 'org.kde.Platform/${{ matrix.arch }}/6.11'), ('Sdk', 'org.kde.Sdk/${{ matrix.arch }}/6.11'), ('WebEngine', 'io.qt.qtwebengine.BaseApp/${{ matrix.arch }}/6.11')):
               environment[name] = {'ref': ref, 'commit': subprocess.check_output(['flatpak', 'info', '--user', '--show-commit', ref], text=True).strip()}
           Path('tmp/evidence/environment.json').write_text(json.dumps(environment, indent=2) + '\n')
           base = Path(subprocess.check_output(['flatpak', 'info', '--user', '--show-location', 'io.qt.qtwebengine.BaseApp//6.11'], text=True).strip())
@@ -42,7 +49,7 @@ jobs:
           PY
       - name: Build application and corresponding sources
         run: |
-          flatpak-builder --user --arch=x86_64 --default-branch=stable --disable-rofiles-fuse \
+          flatpak-builder --user --arch=${{ matrix.arch }} --default-branch=stable --disable-rofiles-fuse \
             --disable-tests --keep-build-dirs --bundle-sources --state-dir="$PWD/tmp/state" --repo="$PWD/tmp/repo" \
             tmp/build tmp/org.nextks.notes.json 2>&1 | tee tmp/evidence/build.log
       - name: Run targeted regressions inside SDK
@@ -75,10 +82,10 @@ jobs:
           done
       - name: Export bundle and exact release plan
         run: |
-          /usr/bin/python3 packaging/flatpak/export-release.py --repo tmp/repo --output dist --revision "$(git rev-parse HEAD)"
+          /usr/bin/python3 packaging/flatpak/export-release.py --arch ${{ matrix.arch }} --repo tmp/repo --output dist --revision "$(git rev-parse HEAD)"
           cp tmp/org.nextks.notes.json dist/org.nextks.notes.build-manifest.json
           cp tmp/evidence/environment.json dist/org.nextks.notes.build-info.json
-          ostree --repo=tmp/repo ls -R app/org.nextks.notes/x86_64/stable > tmp/evidence/runtime-files.txt
+          ostree --repo=tmp/repo ls -R app/org.nextks.notes/${{ matrix.arch }}/stable > tmp/evidence/runtime-files.txt
           grep -Fq '/files/lib/qt6/qml/Kos/SurfaceShape/qmldir' tmp/evidence/runtime-files.txt
           grep -Fq '/files/lib/qt6/qml/Kos/SurfaceShape/libkos_surface_shape.so' tmp/evidence/runtime-files.txt
           if grep -E '/files/lib/.*libQt6(Core|Gui|Qml|Quick|Network|Widgets|DBus)\.so' tmp/evidence/runtime-files.txt; then
@@ -105,13 +112,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: nextnotes-flatpak-x86_64
+          name: nextnotes-flatpak-${{ matrix.arch }}
           path: dist/
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: nextnotes-flatpak-failure-evidence
+          name: nextnotes-flatpak-failure-evidence-${{ matrix.arch }}
           path: |
             tmp/evidence/
             dist/
