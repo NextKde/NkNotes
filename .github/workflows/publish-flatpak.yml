@@ -6,74 +6,98 @@ on:
         description: Successful Build Flatpak run ID from main
         required: true
         type: string
+  workflow_run:
+    workflows: ['Build Flatpak']
+    branches: [main]
+    types: [completed]
 permissions:
   actions: read
-  contents: write
+  contents: read
+concurrency:
+  group: nextnotes-flatpak-publication
+  cancel-in-progress: false
 jobs:
   draft:
+    if: >-
+      github.repository == 'NextKde/NkNotes' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        startsWith(github.event.workflow_run.head_commit.message, 'Release NextNotes v')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      BUILD_RUN: ${{ inputs.build_run }}
+      BUILD_RUN: ${{ inputs.build_run || github.event.workflow_run.id }}
     steps:
-      - name: Check build provenance
-        shell: bash
+      - name: Require successful main-branch acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
           gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > run.json
-          python3 - <<'PY'
-          import json, os
-          run = json.load(open('run.json'))
-          assert run['conclusion'] == 'success'
-          assert run['head_branch'] == 'main'
-          assert run['head_repository']['full_name'] == os.environ['GH_REPO']
-          assert run['path'] == '.github/workflows/flatpak.yml'
-          PY
-      - uses: actions/download-artifact@v4
+          jq -e --arg repo "$GH_REPO" --arg sha "$GITHUB_SHA" '
+            .conclusion == "success" and .head_branch == "main" and .head_sha == $sha and
+            .head_repository.full_name == $repo and .path == ".github/workflows/flatpak.yml" and
+            (.event == "push" or .event == "workflow_dispatch")' run.json
+          test "$GITHUB_SHA" = "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          name: nextnotes-flatpak-x86_64
-          path: dist
+          persist-credentials: false
+          path: source
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: nextnotes-flatpak-*
+          path: packages
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.build_run }}
-      - name: Check exact artifact set and revision
-        shell: bash
+          run-id: ${{ env.BUILD_RUN }}
+      - name: Reopen both bundles and verify their release plans
         run: |
-          python3 - <<'PY'
-          import json, re
-          from pathlib import Path
-          run = json.loads(Path('run.json').read_text())
-          manifest = json.loads(Path('dist/org.nextks.notes.flatpak-release.json').read_text())
-          assert manifest['revision'] == run['head_sha']
-          version = manifest['version']
-          assert re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version)
-          assert manifest['appId'] == 'org.nextks.notes'
-          expected = {
-              f'org.nextks.notes-{version}-x86_64.flatpak',
-              f'org.nextks.notes.Sources-{version}-x86_64.flatpak',
-              'org.nextks.notes.flatpak-release.json', 'org.nextks.notes.flatpak-metadata.ini',
-              'org.nextks.notes.build-info.json', 'org.nextks.notes.build-manifest.json',
-              'org.nextks.notes.validation.tar.gz', 'SHA256SUMS'}
-          assert {p.name for p in Path('dist').iterdir()} == expected
-          Path('version').write_text(version)
-          Path('revision').write_text(run['head_sha'])
-          PY
-          (cd dist && sha256sum -c SHA256SUMS)
-          mkdir review
-          tar -xzf dist/org.nextks.notes.validation.tar.gz -C review
-          cp dist/*.json dist/*.ini dist/SHA256SUMS review/
-          cat review/evidence/acceptance.txt
-      - name: Upload complete release draft
-        shell: bash
-        run: |
-          version=$(cat version)
-          revision=$(cat revision)
-          gh release create "v$version" dist/* --draft --target "$revision" \
-            --title "NextNotes $version" \
-            --notes "Validated build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN"
-      - uses: actions/upload-artifact@v4
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-flatpak-1.0
+          cd source
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          /usr/bin/python3 packaging/flatpak/assemble.py ../packages ../dist "$GITHUB_SHA"
+          (cd ../dist && sha256sum -c SHA256SUMS)
+          mkdir ../review
+          cp ../dist/*.json ../dist/*.ini ../dist/SHA256SUMS ../review/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: nextnotes-release-review
           path: review/
           retention-days: 14
+      - name: Upload a fresh draft and verify every asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(cat source/VERSION)"
+          tag="v$version"
+          if [[ "$GITHUB_EVENT_NAME" = workflow_run ]]; then
+            test "$(git -C source log -1 --format=%s)" = "Release NextNotes $tag"
+          fi
+          test "$GITHUB_SHA" = "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          gh api "repos/$GH_REPO/releases" --paginate --slurp | jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
+          gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" --title "NextNotes $version" \
+            --notes "Native x86_64 and aarch64 Flatpaks with matching sources. KDE Platform 6.11. Offline lifecycle tests on both architectures, nested KWin acceptance on x86_64. Unsigned application bundles. Catalog publication is separate. Validated build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN"
+          gh api "repos/$GH_REPO/releases?per_page=100" | jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
+            '[.[]|select(.tag_name==$tag and .draft and .target_commitish==$sha)] | if length==1 then .[0] else error("draft mismatch") end' > draft.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          assets = json.loads(Path("draft.json").read_text())["assets"]
+          expected = {p.name: ("sha256:" + hashlib.file_digest(p.open("rb"), "sha256").hexdigest(), p.stat().st_size)
+                      for p in Path("dist").iterdir()}
+          assert len(assets) == len(expected)
+          assert {a["name"]: (a["digest"], a["size"]) for a in assets if a["state"] == "uploaded"} == expected
+          PY
+          if [[ "$GITHUB_EVENT_NAME" = workflow_run ]]; then
+            test "$GITHUB_SHA" = "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+            gh api --method PATCH "repos/$GH_REPO/releases/$(jq -er .id draft.json)" -F draft=false -f make_latest=true --jq .html_url
+          fi
