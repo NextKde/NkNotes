@@ -152,7 +152,7 @@ jobs:
           set -eu
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends kwin-dev kwin-wayland breeze libkdecorations3-dev \
-            extra-cmake-modules libwayland-dev libxkbcommon-dev libepoxy-dev libqt6opengl6-dev qt6-base-private-dev \
+            extra-cmake-modules libdrm-dev libwayland-dev libxkbcommon-dev libepoxy-dev libqt6opengl6-dev qt6-base-private-dev \
             cmake ninja-build g++ libgl1-mesa-dri python3-gi gir1.2-flatpak-1.0 dbus-x11 qdbus-qt6 xvfb xauth imagemagick flatpak fonts-noto-cjk
           cmake -S tmp/core/kwin/kos-bridge -B tmp/bridge -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build tmp/bridge --target kos_bridge --parallel 2
