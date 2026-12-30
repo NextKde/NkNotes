@@ -1,5 +1,8 @@
 name: Build Flatpak
 on:
+  push:
+    branches: [main]
+    paths: [VERSION]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -17,7 +20,7 @@ jobs:
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
@@ -109,13 +112,13 @@ jobs:
           tar -C tmp -czf dist/org.nextks.notes.validation.tar.gz evidence
           cd dist
           sha256sum * > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: success()
         with:
           name: nextnotes-flatpak-${{ matrix.arch }}
           path: dist/
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: failure()
         with:
           name: nextnotes-flatpak-failure-evidence-${{ matrix.arch }}
@@ -123,3 +126,83 @@ jobs:
             tmp/evidence/
             dist/
           retention-days: 7
+
+  compositor:
+    name: Installed Flatpak on nested KWin
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - name: Prepare a software render device on the disposable hosted VM
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -eu
+          uname -r
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get install -y --no-install-recommends acl kmod
+          if ! modinfo vgem >/dev/null; then
+            sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+          fi
+          sudo modprobe vgem
+          sudo udevadm settle
+          for gpu in /sys/class/drm/card[0-9]*; do
+            name="$(basename "$gpu")"
+            [[ "$name" =~ ^card[0-9]+$ ]] || continue
+            path="$(readlink -f "$gpu")"
+            echo "$path"
+            case "$path" in
+              */vgem*/drm/card*) sudo setfacl -m "u:$(id -un):rw" "/dev/dri/$name" ;;
+            esac
+          done
+          ls -l /dev/dri/
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: NextKde/NextKde
+          ref: d7b34a8e8b37a9fb7605333f10d02f7b16e70743
+          path: tmp/core
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: nextnotes-flatpak-*
+          path: tmp/packages
+      - name: Build the pinned bridge for the disposable compositor
+        run: |
+          set -eu
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends \
+            kwin-dev kwin-wayland kwin-style-breeze kde-style-breeze breeze-cursor-theme kf6-breeze-icon-theme libkdecorations3-dev \
+            extra-cmake-modules libdrm-dev libwayland-dev libxkbcommon-dev libepoxy-dev libqt6opengl6-dev qt6-base-private-dev \
+            cmake ninja-build g++ libgl1-mesa-dri python3-gi gir1.2-flatpak-1.0 dbus-x11 qdbus-qt6 xvfb xauth kde-spectacle libkf6service-bin python3-pil flatpak fonts-noto-cjk
+          # Let KService discover Spectacle through the distribution's Plasma menu.
+          mkdir -p tmp/menu
+          (cd tmp/menu && apt-get download plasma-workspace && \
+            dpkg-deb --fsys-tarfile plasma-workspace_*.deb | tar -xf - ./etc/xdg/menus/plasma-applications.menu)
+          grep -F 'org.kde.KWin.ScreenShot2' /usr/share/applications/*[sS]pectacle*.desktop
+          cmake -S tmp/core/kwin/kos-bridge -B tmp/bridge -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build tmp/bridge --target kos_bridge --parallel 2
+      - name: Check both release plans without publishing
+        run: |
+          /usr/bin/python3 packaging/flatpak/assemble.py tmp/packages tmp/combined "$(git rev-parse HEAD)"
+          (cd tmp/combined && sha256sum -c SHA256SUMS)
+      - name: Verify the installed native window with the real compositor
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$RUNNER_TEMP/runtime}"
+          install -d -m700 "$XDG_RUNTIME_DIR"
+          app=org.nextks.notes
+          flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak --user install --noninteractive --assumeyes flathub org.kde.Platform//6.11
+          flatpak --user install --noninteractive --assumeyes --no-deps --bundle tmp/combined/"$app"-*-x86_64.flatpak
+          test "$(flatpak --user info --show-commit "$app")" = "$(jq -er '.bundles.x86_64.commit' tmp/combined/org.nextks.notes.flatpak-release.json)"
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1100x24' /usr/bin/python3 packaging/flatpak/check_kwin.py
+          flatpak --user uninstall --assumeyes --noninteractive "$app"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: notes-kwin-acceptance
+          path: tmp/controls/*-kwin.png
+          if-no-files-found: error
+          retention-days: 14

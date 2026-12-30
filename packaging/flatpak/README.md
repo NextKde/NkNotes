@@ -61,3 +61,12 @@ Keep each architecture’s output in a separate directory. For one release,
 check that app ID, version and revision match, then combine both entries in
 `bundles` before signing the final manifest or submitting it to the catalog.
 A single runner produces only its own architecture’s manifest.
+
+The official main build also starts when VERSION changes. It checks both
+native archive sets, the exact installed ELF and desktop file, and the x86_64
+window under a nested KWin with the pinned KOS Bridge. Only an explicit merge
+subject `Release NextNotes vX.Y.Z` matching VERSION publishes a new verified
+draft after the main build passes. Manual publication still stops at a draft.
+The x86_64 evidence retains its legacy filenames. Architecture-specific ARM
+evidence includes `aarch64` in its name. The combined manifest and checksums
+cover both builds. Existing tags or releases stop publication.

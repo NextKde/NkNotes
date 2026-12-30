@@ -2,6 +2,8 @@
 """Disposable CI VM only: exercise the installed app without personal data."""
 from pathlib import Path
 import sqlite3
+import json
+import struct
 import subprocess
 import time
 
@@ -9,6 +11,24 @@ app = "org.nextks.notes"
 profile = Path.home() / ".var/app" / app
 evidence = Path("tmp/evidence")
 evidence.mkdir(parents=True, exist_ok=True)
+
+
+def check_install():
+    arch = subprocess.check_output(["flatpak", "--default-arch"], text=True).strip()
+    plan = json.loads((Path("dist") / f"{app}.flatpak-release.json").read_text())
+    def info(field):
+        return subprocess.check_output(["flatpak", "--user", "info", "--show-" + field, app], text=True).strip()
+    assert info("commit") == plan["bundles"][arch]["commit"]
+    files = Path(info("location")) / "files"
+    assert (files / "share/applications" / f"{app}.desktop").is_file()
+    with (files / "bin/nextnotes").open("rb") as binary:
+        header = binary.read(20)
+    assert header[:6] == b"\x7fELF\x02\x01"
+    assert struct.unpack_from("<H", header, 18)[0] == {"x86_64": 62, "aarch64": 183}[arch]
+    print("Native ELF, desktop file and installed commit verified:", arch)
+
+
+check_install()
 
 # Import must not depend on the desktop portal being available: the bundle
 # declares read-only home access, so a plain Markdown file under $HOME is
@@ -97,6 +117,7 @@ bundle = next(Path("dist").glob("org.nextks.notes-*.flatpak"))
 subprocess.run(["flatpak", "uninstall", "--user", "--noninteractive", "--assumeyes", app], check=True)
 assert database() and note_count() == count
 subprocess.run(["flatpak", "install", "--user", "--noninteractive", "--assumeyes", "--no-deps", str(bundle)], check=True)
+check_install()
 launch("reinstall-offline-launch", create=True)
 assert note_count() == count + 1
 count = note_count()
